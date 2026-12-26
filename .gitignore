@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Ortam değişkenleri (şifreler)
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+
+# Yerel veritabanı ve loglar
+*.db
+*.sqlite3
+*.log
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
