@@ -1,0 +1,49 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC1 Identify Customer: register
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Customer as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "customer_router" as OR
+  participant "service : CustomerServiceImpl" as OS
+  participant "districts : DistrictMap" as DM
+  participant "customers : JsonCustomerRepository" as CP
+  participant "customer : Customer" as CU
+end box
+
+A -> C : register()
+C -> OR : POST /customers (RegisterCustomerRequest)
+activate OR
+OR -> OS : register(email, name, surname, address) : Customer
+activate OS
+OS -> DM : contains(address.district) : bool
+DM --> OS : known
+break district is unknown
+  OS --> OR : UnknownDistrictError
+  OR --> C : 400
+end
+OS -> CP : get(email) : Customer | None
+CP --> OS : existing
+break email is already registered (BR-8)
+  OS --> OR : CustomerExistsError
+  OR --> C : 409
+end
+OS -> CU ** : Customer(email, name, surname, address)
+note right of CU : no "@" -> InvalidEmailError, 400 (BR-8)
+OS -> CP : save(customer)
+OS --> OR : customer
+deactivate OS
+OR --> C : 201 CustomerResponse
+deactivate OR
+C --> A : registered
+
+@enduml

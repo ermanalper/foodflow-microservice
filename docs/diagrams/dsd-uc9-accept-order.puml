@@ -1,0 +1,96 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC9 Process Order: acceptOrder (CO12)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor "Restaurant owner" as A
+box "Console client" #F5F5F5
+  participant "controller : OwnerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "orders : JsonOrderRepository" as OP
+  participant "order : Order" as O
+  participant "delivery : HttpDeliveryClient" as HD
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "queue : JsonJobQueueRepository" as Q
+  participant "couriers : JsonCourierRepository" as CP
+  participant "dispatcher : CourierDispatcher" as DP
+  participant "courier : Courier" as CO
+end box
+
+A -> C : accept_order(order_number, prep_minutes)
+C -> OR : POST /orders/{order_number}/accept (AcceptOrderRequest)
+activate OR
+OR -> OS : accept(restaurant_id, order_number, prep_minutes) : Order
+activate OS
+OS -> OS : require_own_order(restaurant_id, order_number) : Order
+activate OS
+OS -> OP : get(order_number) : Order | None
+OP --> OS : order
+note right of OS : 3b. none, or another restaurant\n-> OrderNotFoundError, 404
+deactivate OS
+OS -> O : accept(prep_minutes, now)
+note right of O
+  4a. not 5-90 -> InvalidPrepTimeError (BR-13)
+  4b. not PLACED -> InvalidStatusTransitionError (BR-14)
+  otherwise ACCEPTED, but only in memory
+end note
+OS -> HD : request_courier(order) : CourierInfo | None
+activate HD
+
+HD -> DR : POST /assignments (AssignmentRequest)
+activate DR
+DR -> DS : assign(order_number, restaurant_name, restaurant_district,\ndelivery_district, delivery_street) : Courier | None
+activate DS
+DS -> CP : get_all() : list[Courier]
+CP --> DS : couriers
+DS -> Q : list_waiting() : list[DeliveryJob]
+Q --> DS : waiting
+note right of DS
+  A courier already has this order, or it is
+  already waiting: return the same answer again.
+end note
+DS -> DP : nearest_free(job, couriers) : Courier | None
+note right of DP
+  nearest free online courier to the restaurant's
+  district; tie: lowest id (BR-15, BR-16)
+end note
+DP --> DS : courier or None
+alt a courier is free
+  DS -> CO : assign(job)
+  DS -> CP : save(courier)
+else 6a. nobody is free
+  DS -> Q : add(job)
+end
+DS --> DR : courier or None
+deactivate DS
+DR --> HD : 200 AssignmentResponse
+deactivate DR
+HD --> OS : CourierInfo or None
+deactivate HD
+opt a courier was assigned
+  OS -> O : assign_courier(courier)
+end
+OS -> OP : save(order)
+OS --> OR : order
+deactivate OS
+OR --> C : 200 OrderResponse
+deactivate OR
+C --> A : ACCEPTED, with the courier or "waiting for a courier"
+
+note over OS, HD
+  Ordering owns the order status, Delivery owns the couriers. The remote call comes
+  before save, so a failure leaves the order PLACED (see dsd-uc9-accept-order-failure).
+end note
+
+@enduml

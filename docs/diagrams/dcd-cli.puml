@@ -1,0 +1,158 @@
+@startuml
+' D4 design class diagram: console client (no rules, no data)
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package cli_frontend {
+  class CommandLoop {
+    - session : Session
+    - customer : CustomerController
+    - owner : OwnerController
+    - courier : CourierController
+    + __init__(session : Session, customer : CustomerController, owner : OwnerController, courier : CourierController) : None
+    + run() : None
+    - handle(line : str) : None
+  }
+  class Session {
+    - role : Role | None
+    - user_id : str | None
+    + log_in(role : Role, user_id : str) : None
+    + log_out() : None
+    + require(role : Role) : str
+  }
+  enum Role {
+    CUSTOMER
+    OWNER
+    COURIER
+  }
+  class ServiceError {
+    + message : str
+    + __init__(message : str) : None
+  }
+
+package controllers {
+  class CustomerController {
+    - catalog : CatalogClient
+    - ordering : OrderingClient
+    - session : Session
+    + __init__(catalog : CatalogClient, ordering : OrderingClient, session : Session) : None
+    + register() : None
+    + log_in(email : str) : None
+    + list_restaurants(cuisine : str | None, district : str | None) : None
+    + show_menu(restaurant_id : str) : None
+    + show_cart() : None
+    + add_item(item_id : str, quantity : str) : None
+    + change_quantity(item_id : str, quantity : str) : None
+    + remove_item(item_id : str) : None
+    + clear_cart() : None
+    + place_order() : None
+    + cancel_order(order_number : str) : None
+    + show_orders() : None
+  }
+  class OwnerController {
+    - catalog : CatalogClient
+    - ordering : OrderingClient
+    - session : Session
+    + __init__(catalog : CatalogClient, ordering : OrderingClient, session : Session) : None
+    + log_in(restaurant_id : str, pin : str) : None
+    + add_menu_item(name : str, category : str, price : str) : None
+    + change_price(item_id : str, price : str) : None
+    + set_available(item_id : str, available : str) : None
+    + show_new_orders() : None
+    + show_open_orders() : None
+    + accept_order(order_number : str, prep_minutes : str) : None
+    + reject_order(order_number : str, reason : str) : None
+    + mark_ready(order_number : str) : None
+  }
+  class CourierController {
+    - delivery : DeliveryClient
+    - session : Session
+    + __init__(delivery : DeliveryClient, session : Session) : None
+    + log_in(courier_id : str, pin : str) : None
+    + go_online() : None
+    + go_offline() : None
+    + show_job() : None
+    + pick_up(order_number : str) : None
+    + deliver(order_number : str) : None
+  }
+}
+
+package clients {
+  class CatalogClient {
+    - http : httpx.Client
+    + __init__(base_url : str, timeout : float) : None
+    + list_restaurants(cuisine : str | None, district : str | None) : list[dict[str, Any]]
+    + get_menu(restaurant_id : str) : list[dict[str, Any]]
+    + login_owner(restaurant_id : str, pin : str) : str
+    + add_menu_item(restaurant_id : str, name : str, category : str, price : str) : dict[str, Any]
+    + update_menu_item(restaurant_id : str, item_id : str, changes : dict[str, Any]) : dict[str, Any]
+  }
+  class OrderingClient {
+    - http : httpx.Client
+    + __init__(base_url : str, timeout : float) : None
+    + register(customer : dict[str, str]) : dict[str, Any]
+    + get_customer(email : str) : dict[str, Any]
+    + get_cart(email : str) : dict[str, Any]
+    + add_to_cart(email : str, restaurant_id : str, item_id : str, quantity : int) : dict[str, Any]
+    + change_quantity(email : str, item_id : str, quantity : int) : dict[str, Any]
+    + remove_from_cart(email : str, item_id : str) : dict[str, Any]
+    + clear_cart(email : str) : dict[str, Any]
+    + place_order(email : str) : dict[str, Any]
+    + cancel(email : str, order_number : int) : dict[str, Any]
+    + list_customer_orders(email : str) : list[dict[str, Any]]
+    + list_restaurant_orders(restaurant_id : str, status : str | None) : list[dict[str, Any]]
+    + accept(restaurant_id : str, order_number : int, prep_minutes : int) : dict[str, Any]
+    + reject(restaurant_id : str, order_number : int, reason : str) : dict[str, Any]
+    + mark_ready(restaurant_id : str, order_number : int) : dict[str, Any]
+  }
+  class DeliveryClient {
+    - http : httpx.Client
+    + __init__(base_url : str, timeout : float) : None
+    + login(courier_id : str, pin : str) : str
+    + go_online(courier_id : str) : dict[str, Any]
+    + go_offline(courier_id : str) : dict[str, Any]
+    + get_job(courier_id : str) : dict[str, Any] | None
+    + pick_up(courier_id : str, order_number : int) : dict[str, Any]
+    + deliver(courier_id : str, order_number : int) : dict[str, Any]
+  }
+}
+}
+
+class Exception <<builtin>>
+ServiceError -up-|> Exception
+
+note top of CommandLoop
+  Turns a command line into one controller call.
+  Catches ServiceError and prints its message, so
+  no refusal or stopped service ends the client (BR-9).
+  main.py creates the clients, session and controllers.
+end note
+
+note bottom of CourierController
+  Controllers read input, call one service
+  operation and print the answer. The rules
+  stay in the services.
+end note
+
+note bottom of DeliveryClient
+  A 4xx or 503 answer, a timeout or a connection
+  error becomes a ServiceError with a clear message.
+end note
+
+' layout hints only (no meaning)
+CommandLoop -[hidden]right- Session
+Session -[hidden]right- Role
+CustomerController -[hidden]right- OwnerController
+OwnerController -[hidden]right- CourierController
+CatalogClient -[hidden]right- DeliveryClient
+CommandLoop -[hidden]down- CustomerController
+CustomerController -[hidden]down- CatalogClient
+CatalogClient -[hidden]down- OrderingClient
+
+@enduml

@@ -1,0 +1,40 @@
+{
+  "couriers": [
+    {
+      "id": "C01",
+      "name": "Ahmet Şimşek",
+      "district": "Kadıköy",
+      "pin": "1111"
+    },
+    {
+      "id": "C02",
+      "name": "Elif Demir",
+      "district": "Beşiktaş",
+      "pin": "2222"
+    },
+    {
+      "id": "C03",
+      "name": "Mehmet Yılmaz",
+      "district": "Şişli",
+      "pin": "3333"
+    },
+    {
+      "id": "C04",
+      "name": "Zeynep Arslan",
+      "district": "Üsküdar",
+      "pin": "4444"
+    },
+    {
+      "id": "C05",
+      "name": "Can Öztürk",
+      "district": "Ataşehir",
+      "pin": "5555"
+    },
+    {
+      "id": "C06",
+      "name": "Ayşe Çelik",
+      "district": "Maltepe",
+      "pin": "6666"
+    }
+  ]
+}

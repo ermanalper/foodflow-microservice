@@ -1,0 +1,67 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC8 Manage Menu: addMenuItem (CO8), changePrice (CO9), setAvailability (CO10)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor "Restaurant owner" as A
+box "Console client" #F5F5F5
+  participant "controller : OwnerController" as C
+end box
+box "Catalog" #EAF3FF
+  participant "restaurant_router" as CR
+  participant "service : RestaurantServiceImpl" as CS
+  participant "restaurants : JsonRestaurantRepository" as CP
+  participant "restaurant : Restaurant" as R
+  participant "item : MenuItem" as I
+end box
+
+== Add an item (CO8) ==
+A -> C : add_menu_item(name, category, price)
+C -> CR : POST /restaurants/{restaurant_id}/menu (AddMenuItemRequest)
+CR -> CS : add_menu_item(restaurant_id, name, category, price) : MenuItem
+activate CS
+CS -> CP : get(restaurant_id) : Restaurant | None
+CP --> CS : restaurant
+CS -> R : create_menu_item(name, category, price) : MenuItem
+R -> I ** : MenuItem(new id, name, category, price)
+note right of I : price not positive -> InvalidPriceError, 400 (BR-1)
+R --> CS : item
+CS -> CP : save(restaurant)
+CS --> CR : item
+deactivate CS
+CR --> C : 201 MenuItemResponse
+C --> A : item added
+
+== Change the price or the availability (CO9, CO10) ==
+A -> C : change_price(item_id, price)\nor set_available(item_id, available)
+C -> CR : PATCH /restaurants/{restaurant_id}/menu/{item_id} (UpdateMenuItemRequest)
+CR -> CS : update_menu_item(restaurant_id, item_id, price, available) : MenuItem
+activate CS
+CS -> CP : get(restaurant_id) : Restaurant | None
+CP --> CS : restaurant
+CS -> R : get_menu_item(item_id) : MenuItem
+R --> CS : item, or MenuItemNotFoundError (404)
+opt price is given
+  CS -> I : change_price(price)
+  note right of I : not positive -> InvalidPriceError, 400 (BR-1)
+end
+opt available is given
+  CS -> I : set_available(available)
+end
+CS -> CP : save(restaurant)
+CS --> CR : item
+deactivate CS
+CR --> C : 200 MenuItemResponse
+C --> A : item changed
+
+note over R, I
+  Creator: the restaurant contains its items, so it creates them. Ordering is not told
+  about a change: it asks for the live menu, and placed orders keep their prices (BR-7, BR-17).
+end note
+
+@enduml

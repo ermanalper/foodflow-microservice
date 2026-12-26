@@ -1,0 +1,62 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC2, UC3, UC4 Browse, filter, view menu
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Customer as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController" as C
+end box
+box "Catalog" #EAF3FF
+  participant "restaurant_router" as CR
+  participant "service : RestaurantServiceImpl" as CS
+  participant "restaurants : JsonRestaurantRepository" as CP
+  participant "r : Restaurant" as R
+  participant "clock : Clock" as T
+end box
+
+== Browse and filter (UC2, UC3) ==
+A -> C : list_restaurants(cuisine, district)
+C -> CR : GET /restaurants?cuisine=&district=
+activate CR
+CR -> CS : find_restaurants(cuisine, district) : list[Restaurant]
+activate CS
+CS -> CP : get_all() : list[Restaurant]
+CP --> CS : all
+loop for each r
+  CS -> R : matches(cuisine, district) : bool
+  R --> CS : match
+end
+CS --> CR : matching restaurants
+deactivate CS
+loop for each matching r
+  CR -> CS : is_open(r.id, None) : bool
+  CS -> T : now() : datetime
+  T --> CS : now
+  CS -> R : is_open_at(now) : bool
+  R --> CS : open
+  CS --> CR : open
+end
+CR --> C : 200 list[RestaurantResponse]
+deactivate CR
+C --> A : restaurants with OPEN or CLOSED
+
+== View menu (UC4) ==
+A -> C : show_menu(restaurant_id)
+C -> CR : GET /restaurants/{restaurant_id}/menu
+CR -> CS : get_restaurant(restaurant_id) : Restaurant
+CS --> CR : restaurant, or RestaurantNotFoundError
+CR --> C : 200 list[MenuItemResponse], or 404
+C --> A : items by category
+
+note over R
+  GRASP Information Expert: the restaurant knows its
+  opening hours, also past midnight (BR-10).
+end note
+
+@enduml

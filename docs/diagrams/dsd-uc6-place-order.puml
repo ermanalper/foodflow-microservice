@@ -1,0 +1,93 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC6 Place Order: placeOrder (CO6)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Customer as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "customers : JsonCustomerRepository" as RP
+  participant "orders : JsonOrderRepository" as OP
+  participant "customer : Customer" as CU
+  participant "cart : Cart" as K
+  participant "districts : DistrictMap" as DM
+  participant "order : Order" as O
+  participant "catalog : HttpCatalogClient" as HC
+end box
+box "Catalog" #EAF3FF
+  participant "restaurant_router" as CR
+end box
+
+A -> C : place_order()
+C -> OR : POST /customers/{email}/orders
+activate OR
+OR -> OS : place_order(email) : Order
+activate OS
+OS -> RP : get(email) : Customer | None
+RP --> OS : customer
+OS -> K : is_empty() : bool
+K --> OS : empty
+break 2a. the cart is empty (BR-4)
+  OS --> OR : EmptyCartError
+  OR --> C : 409
+end
+OS -> HC : get_restaurant(cart.restaurant_id, now) : RestaurantInfo
+HC -> CR : GET /restaurants/{restaurant_id}\nGET /restaurants/{restaurant_id}/open?at=now
+CR --> HC : 200 RestaurantResponse, 200 OpenResponse
+HC --> OS : restaurant
+OS -> HC : get_menu(cart.restaurant_id) : dict[str, MenuItemInfo]
+HC -> CR : GET /restaurants/{restaurant_id}/menu
+CR --> HC : 200 list[MenuItemResponse]
+HC --> OS : menu
+break 2e. Catalog does not answer
+  HC --> OS : ServiceUnavailableError
+  OS --> OR : ServiceUnavailableError
+  OR --> C : 503, no order, cart unchanged
+end
+OS -> OP : next_order_number() : int
+OP --> OS : order_number
+OS -> CU : place_order(order_number, restaurant, menu, districts) : Order
+activate CU
+CU -> K : check_can_order(restaurant, menu)
+note right of K
+  2c. closed -> RestaurantClosedError (BR-10)
+  2d. not available -> ItemUnavailableError (BR-17)
+  3a. below the minimum -> BelowMinimumBasketError (BR-11)
+end note
+CU -> K : price_lines(menu) : list[OrderLine]
+K --> CU : lines
+CU -> DM : delivery_fee(restaurant.district, address.district) : Money
+note right of DM : 15 TL + 7 TL per started km (BR-12)
+DM --> CU : fee
+CU -> O ** : Order(order_number, email, address, restaurant, lines, fee, CashPayment())
+note right of O : status PLACED (BR-6);\nnames and prices are copies (BR-7)
+CU -> K : clear()
+CU --> OS : order
+deactivate CU
+OS -> OP : save(order)
+OS -> RP : save(customer)
+note right of RP
+  The order is saved first. If that fails (7a), the
+  customer is not saved, so the cart is unchanged.
+end note
+OS --> OR : order
+deactivate OS
+OR --> C : 201 OrderResponse
+deactivate OR
+C --> A : receipt
+
+note over CU, K
+  GRASP Creator: the customer has the cart and the address, so it
+  creates the order. Information Expert: the cart checks its own lines.
+end note
+
+@enduml

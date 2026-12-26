@@ -1,0 +1,99 @@
+@startuml
+' Change log, Iteration 3: added the refusal when a needed service does not answer. Why: the system is now three services.
+title SSD - UC9 Process Order (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor "Restaurant owner" as Owner
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+note over Owner, System
+  Precondition: the Restaurant owner has been identified.
+  Extension *a. Invalid input at any step (BR-9): the system shows
+  a clear error message and the application stays active.
+end note
+
+== List new orders ==
+
+Owner -> System : listNewOrders()
+activate System
+alt 2a. the restaurant has no new orders
+    System --> Owner : message: no new orders
+else new orders exist
+    System --> Owner : orders(orderNumber, items, total,\ndeliveryDistrict) for each PLACED order
+end
+deactivate System
+
+== Accept or reject ==
+
+alt the owner accepts the order
+
+    Owner -> System : acceptOrder(orderNumber, prepMinutes)
+    activate System
+    alt 3b. order does not exist or belongs to another restaurant
+        System --> Owner : refusal: no such order
+    else 4a. prepMinutes outside 5-90 (BR-13)
+        System --> Owner : refusal: allowed range 5-90 min\n(order remains PLACED)
+    else 4b. order is no longer PLACED (BR-13, BR-14)
+        System --> Owner : refusal: current status
+    else 6b. Delivery does not answer
+        System --> Owner : refusal: courier assignment not available\n(order remains PLACED)
+    else order is PLACED and prepMinutes is valid
+        note right of System
+          Status set to ACCEPTED, preparation time recorded.
+          Nearest online courier without a job is assigned,
+          from the courier's district to the restaurant's
+          district; tie goes to the lowest courier id
+          (BR-15, BR-16). Change saved and logged (BR-18, F18).
+        end note
+        alt 6a. no online courier is free (BR-15)
+            System --> Owner : status ACCEPTED,\norder waits for a courier
+        else a courier is free
+            System --> Owner : status ACCEPTED,\nassigned courier(courierId, name)
+        end
+    end
+    deactivate System
+
+else 3a. the owner rejects the order
+
+    Owner -> System : rejectOrder(orderNumber, reason)
+    activate System
+    alt 3b. order does not exist or belongs to another restaurant
+        System --> Owner : refusal: no such order
+    else 3a1a. reason is empty (BR-13)
+        System --> Owner : request: a reason is required\n(order unchanged)
+    else 3a1b. order is no longer PLACED (BR-13, BR-14)
+        System --> Owner : refusal: current status\n(order unchanged)
+    else order is PLACED and reason is given
+        note right of System
+          Status set to REJECTED (final), reason recorded.
+          Change saved and logged (BR-14, BR-18, F18).
+        end note
+        System --> Owner : status REJECTED
+    end
+    deactivate System
+
+end
+
+== Mark ready ==
+
+opt the order was accepted and the food is prepared
+    Owner -> System : markReady(orderNumber)
+    activate System
+    alt 9b. order does not exist or belongs to another restaurant
+        System --> Owner : refusal: no such order
+    else 9a. order is not ACCEPTED (BR-14)
+        System --> Owner : refusal: current status
+    else order is ACCEPTED
+        note right of System
+          Status set to READY.
+          Change saved and logged (BR-18, F18).
+        end note
+        System --> Owner : status READY
+    end
+    deactivate System
+end
+
+@enduml

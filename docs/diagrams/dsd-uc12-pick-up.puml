@@ -1,0 +1,69 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC12 Deliver Order: pickUp (CO19)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Courier as A
+box "Console client" #F5F5F5
+  participant "controller : CourierController" as C
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "couriers : JsonCourierRepository" as CP
+  participant "courier : Courier" as CO
+  participant "ordering : HttpOrderingClient" as HO
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "order : Order" as O
+  participant "orders : JsonOrderRepository" as OP
+end box
+
+A -> C : pick_up(order_number)
+C -> DR : POST /couriers/{courier_id}/pickup/{order_number}
+activate DR
+DR -> DS : pick_up(courier_id, order_number) : Courier
+activate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier
+DS -> CO : check_has_job(order_number)
+note right of CO : 4b. not this courier's order ->\nNotAssignedCourierError, 409 (BR-16)
+DS -> HO : mark_picked_up(order_number)
+HO -> OR : POST /orders/{order_number}/picked-up
+activate OR
+OR -> OS : pick_up(order_number) : Order
+activate OS
+OS -> OP : get(order_number) : Order | None
+OP --> OS : order
+OS -> O : pick_up()
+note right of O : not READY -> InvalidStatusTransitionError (BR-14)
+OS -> OP : save(order)
+OS --> OR : order
+deactivate OS
+OR --> HO : 200 OrderResponse, status PICKED_UP
+deactivate OR
+break Ordering refuses (409) or does not answer
+  HO --> DS : OrderStatusError or ServiceUnavailableError
+  DS --> DR : the same error
+  DR --> C : 409 or 503, the courier keeps the job
+end
+HO --> DS : done
+DS --> DR : courier
+deactivate DS
+DR --> C : 200 CourierResponse
+deactivate DR
+C --> A : picked up
+
+note over DS, OS
+  Each rule stays with its owner: Delivery checks the courier (BR-16),
+  Ordering checks the status (BR-14). Delivery has nothing to save here.
+end note
+
+@enduml

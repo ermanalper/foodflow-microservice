@@ -1,0 +1,79 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC5 Manage Cart: addItem (CO1)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Customer as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "customer_router" as OR
+  participant "service : CustomerServiceImpl" as OS
+  participant "customers : JsonCustomerRepository" as RP
+  participant "cart : Cart" as K
+  participant "districts : DistrictMap" as DM
+  participant "catalog : HttpCatalogClient" as HC
+end box
+box "Catalog" #EAF3FF
+  participant "restaurant_router" as CR
+end box
+
+A -> C : add_item(item_id, quantity)
+C -> OR : POST /customers/{email}/cart/items (AddCartItemRequest)
+activate OR
+OR -> OS : add_to_cart(email, restaurant_id, item_id, quantity) : CartSummary
+activate OS
+OS -> RP : get(email) : Customer | None
+RP --> OS : customer
+OS -> HC : get_restaurant(restaurant_id, now) : RestaurantInfo
+activate HC
+HC -> CR : GET /restaurants/{restaurant_id}
+CR --> HC : 200 RestaurantResponse
+HC -> CR : GET /restaurants/{restaurant_id}/open?at=now
+CR --> HC : 200 OpenResponse
+HC --> OS : restaurant
+deactivate HC
+OS -> HC : get_menu(restaurant_id) : dict[str, MenuItemInfo]
+activate HC
+HC -> CR : GET /restaurants/{restaurant_id}/menu
+CR --> HC : 200 list[MenuItemResponse]
+HC --> OS : menu
+deactivate HC
+break Catalog does not answer
+  HC --> OS : ServiceUnavailableError
+  OS --> OR : ServiceUnavailableError
+  OR --> C : 503, cart unchanged
+end
+note right of OS : item_id is not in the menu -> MenuItemNotFoundError, 404
+OS -> K : add_item(restaurant, item, quantity)
+note right of K
+  closed -> RestaurantClosedError (BR-10)
+  not available -> ItemUnavailableError (BR-17)
+  other restaurant -> MultipleRestaurantsError (BR-2)
+  not 1-20 -> InvalidQuantityError (BR-1)
+  already in the cart: quantity increased (BR-3)
+end note
+OS -> RP : save(customer)
+OS -> K : price_lines(menu) : list[OrderLine]
+K --> OS : lines
+OS -> DM : delivery_fee(restaurant.district, address.district) : Money
+DM --> OS : fee
+OS --> OR : CartSummary(restaurant, lines, fee)
+deactivate OS
+OR --> C : 200 CartResponse
+deactivate OR
+C --> A : cart with totals
+
+note over K, HC
+  The cart decides, Catalog only gives the facts. The other cart operations
+  (change, remove, view) follow the same path: get the customer, ask Catalog
+  for the current prices, change the cart, save, return a CartSummary.
+end note
+
+@enduml

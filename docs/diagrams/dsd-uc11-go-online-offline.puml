@@ -1,0 +1,82 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC11 Go Online/Offline: goOnline (CO16), goOffline (CO17)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Courier as A
+box "Console client" #F5F5F5
+  participant "controller : CourierController" as C
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "couriers : JsonCourierRepository" as CP
+  participant "queue : JsonJobQueueRepository" as Q
+  participant "dispatcher : CourierDispatcher" as DP
+  participant "courier : Courier" as CO
+  participant "ordering : HttpOrderingClient" as HO
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+end box
+
+== Go online ==
+A -> C : go_online()
+C -> DR : POST /couriers/{courier_id}/online
+activate DR
+DR -> DS : go_online(courier_id) : Courier
+activate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier
+DS -> CO : go_online()
+DS -> CP : save(courier)
+DS -> DS : assign_waiting_jobs()
+activate DS
+DS -> Q : list_waiting() : list[DeliveryJob]
+Q --> DS : waiting jobs, oldest first
+DS -> CP : get_all() : list[Courier]
+CP --> DS : couriers
+loop for each waiting job (BR-15)
+  DS -> DP : nearest_free(job, couriers) : Courier | None
+  DP --> DS : free courier, or None (stop)
+  DS -> HO : assign_courier(order_number, free.id, free.name)
+  HO -> OR : POST /orders/{order_number}/courier (AssignCourierRequest)
+  OR --> HO : 200 OrderResponse
+  break Ordering does not answer
+    HO --> DS : ServiceUnavailableError
+    note right of DS : logged; the job stays in the queue
+  end
+  DS -> CO : assign(job)
+  DS -> CP : save(free courier)
+  DS -> Q : remove(order_number)
+end
+deactivate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier with its job, if any
+DS --> DR : courier
+deactivate DS
+DR --> C : 200 CourierResponse
+deactivate DR
+C --> A : online, with the assigned order number or no job
+
+== Go offline ==
+A -> C : go_offline()
+C -> DR : POST /couriers/{courier_id}/offline
+DR -> DS : go_offline(courier_id) : Courier
+activate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier
+DS -> CO : go_offline()
+note right of CO : has a job -> CourierHasActiveJobError, 409 (BR-16)
+DS -> CP : save(courier)
+DS --> DR : courier
+deactivate DS
+DR --> C : 200 CourierResponse
+C --> A : offline
+
+@enduml

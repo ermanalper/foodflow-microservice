@@ -1,0 +1,59 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC9, UC13, UC14: listNewOrders (CO11), my orders, open orders
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor User as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController\nor OwnerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "customers : JsonCustomerRepository" as RP
+  participant "orders : JsonOrderRepository" as OP
+  participant "o : Order" as O
+end box
+
+note over A : Customer (my orders) or\nRestaurant owner (new, open orders)
+== My orders (UC13) ==
+A -> C : show_orders()
+C -> OR : GET /customers/{email}/orders
+OR -> OS : list_customer_orders(email) : list[Order]
+OS -> RP : get(email) : Customer | None
+RP --> OS : customer, none -> CustomerNotFoundError (404)
+OS -> OP : list_by_customer(email) : list[Order]
+OP --> OS : orders
+OS --> OR : orders
+OR --> C : 200 list[OrderResponse]
+C --> A : status, delivery fee and courier of each order
+
+== New orders (CO11) and open orders (UC14) ==
+A -> C : show_new_orders() or show_open_orders()
+C -> OR : GET /restaurants/{restaurant_id}/orders?status=PLACED\nor without status for the open orders
+OR -> OS : list_restaurant_orders(restaurant_id, status) : list[Order]
+OS -> OP : list_by_restaurant(restaurant_id) : list[Order]
+OP --> OS : orders
+loop for each o
+  alt status is given
+    OS -> O : status
+  else no status
+    OS -> O : is_open() : bool
+  end
+  O --> OS : keep or skip
+end
+OS --> OR : orders
+OR --> C : 200 list[OrderResponse]
+C --> A : orders, or "no new orders" / "no open orders"
+
+note over OS, OP
+  Delivery is not asked: the order already keeps its courier's id and name,
+  so the lists also work while Delivery is stopped.
+end note
+
+@enduml

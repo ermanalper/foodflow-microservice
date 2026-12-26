@@ -1,0 +1,30 @@
+@startuml
+' State machine of Order (BR-13, BR-14). Ordering owns it (class Order).
+title State machine - Order
+hide empty description
+
+[*] --> PLACED : place_order [cart valid]
+PLACED --> ACCEPTED : accept(prep_minutes) [5-90, Delivery answered]
+PLACED --> REJECTED : reject(reason) [reason not empty]
+PLACED --> CANCELLED : cancel [by its customer]
+ACCEPTED --> READY : mark_ready
+READY --> PICKED_UP : pick_up [assigned courier]
+PICKED_UP --> DELIVERED : deliver [assigned courier]
+REJECTED --> [*]
+CANCELLED --> [*]
+DELIVERED --> [*]
+
+note right of ACCEPTED
+  Without a courier the order waits (BR-15).
+  assign_courier is allowed in ACCEPTED and
+  READY, and does not change the status.
+end note
+note right of READY
+  Delivery checks that the courier is the
+  assigned one (BR-16), then calls Ordering.
+end note
+note left of PLACED
+  Any other change is refused with
+  the current status (BR-14).
+end note
+@enduml

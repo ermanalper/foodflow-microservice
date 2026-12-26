@@ -1,0 +1,70 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC1, UC8, UC11 Identify: customer, owner (CO7), courier (CO15)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor User as A
+box "Console client" #F5F5F5
+  participant "controller : CustomerController,\nOwnerController or CourierController" as C
+  participant "session : Session" as U
+end box
+box "Catalog" #EAF3FF
+  participant "restaurant_router" as CR
+  participant "service : RestaurantServiceImpl" as CS
+  participant "restaurant : Restaurant" as R
+  participant "owner : RestaurantOwnerRole" as OW
+end box
+box "Ordering" #EAF8EE
+  participant "customer_router" as OR
+  participant "service : CustomerServiceImpl" as OS
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "courier : Courier" as CO
+end box
+
+note over A : Customer, Restaurant\nowner or Courier
+== Existing customer ==
+A -> C : log_in(email)
+C -> OR : GET /customers/{email}
+OR -> OS : get_customer(email) : Customer
+OS --> OR : customer, or CustomerNotFoundError
+OR --> C : 200 CustomerResponse, or 404
+C -> U : log_in(CUSTOMER, email)
+
+== Restaurant owner ==
+A -> C : log_in(restaurant_id, pin)
+C -> CR : POST /owners/login (OwnerLoginRequest)
+CR -> CS : login_owner(restaurant_id, pin) : str
+note right of CS : finds the restaurant in its repository;\nunknown id -> InvalidCredentialsError
+CS -> R : owner
+CS -> OW : matches_pin(pin) : bool
+OW --> CS : ok
+CS --> CR : restaurant_id, or InvalidCredentialsError
+CR --> C : 200 OwnerLoginResponse, or 400
+C -> U : log_in(OWNER, restaurant_id)
+
+== Courier ==
+A -> C : log_in(courier_id, pin)
+C -> DR : POST /couriers/login (CourierLoginRequest)
+DR -> DS : login(courier_id, pin) : Courier
+note right of DS : finds the courier in its repository;\nunknown id -> InvalidCredentialsError
+DS -> CO : matches_pin(pin) : bool
+CO --> DS : ok
+DS --> DR : courier, or InvalidCredentialsError
+DR --> C : 200 CourierResponse, or 400
+C -> U : log_in(COURIER, courier_id)
+
+note over OW, CO
+  GRASP Information Expert: the object that holds the PIN checks it.
+  The PIN never leaves it. Only the console client remembers who is
+  logged in; the services keep no session.
+end note
+
+@enduml

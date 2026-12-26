@@ -1,0 +1,79 @@
+@startuml
+' Change log, Iteration 3: promotions and reviews removed, system renamed. Why: they are out of scope and the system is now a client and three services.
+
+title FoodFlow - Use-Case Diagram
+
+left to right direction
+skinparam shadowing false
+
+skinparam usecase {
+    BackgroundColor<<I1>> #E8F2FF
+    BorderColor<<I1>> #356BA3
+
+    BackgroundColor<<I2>> #E9F7EC
+    BorderColor<<I2>> #2E8B57
+}
+
+' ACTORS
+actor Customer
+actor "Restaurant owner" as Owner
+actor Courier
+
+' SYSTEM
+rectangle "FoodFlow (console client, Catalog, Ordering, Delivery)" {
+
+    ' ITERATION 1 - CUSTOMER
+    usecase "UC1 Identify Customer\n(F1)" as UC1 <<I1>>
+    usecase "UC2 Browse Restaurants\n(F2, F9)" as UC2 <<I1>>
+    usecase "UC3 Filter Restaurants\n(F3)" as UC3 <<I1>>
+    usecase "UC4 View Menu\n(F4)" as UC4 <<I1>>
+    usecase "UC5 Manage Cart\n(F5)" as UC5 <<I1>>
+    usecase "UC6 Place Order\n(F6, F10, F15)" as UC6 <<I1>>
+
+    ' ITERATION 2 - CUSTOMER
+    usecase "UC10 Cancel Order\n(F11)" as UC10 <<I2>>
+    usecase "UC13 View My Orders\n(F16)" as UC13 <<I2>>
+
+    ' ITERATION 2 - RESTAURANT OWNER
+    usecase "UC8 Manage Menu\n(F8)" as UC8 <<I2>>
+    usecase "UC9 Process Order\n(F11, F13)" as UC9 <<I2>>
+    usecase "UC14 View Open Orders\n(F16)" as UC14 <<I2>>
+
+    ' ITERATION 2 - COURIER
+    usecase "UC11 Go Online/Offline\n(F12)" as UC11 <<I2>>
+    usecase "UC12 Deliver Order\n(F14)" as UC12 <<I2>>
+    usecase "UC15 View Current Job\n(F16)" as UC15 <<I2>>
+
+}
+
+' UC7 View My Orders (F7) is replaced by UC13 in Iteration 2.
+' F13 (automatic assignment) is a step inside UC9; F15 (distance-based fee) is a step inside UC6.
+
+' CUSTOMER ASSOCIATIONS
+Customer -- UC1
+Customer -- UC2
+Customer -- UC3
+Customer -- UC4
+Customer -- UC5
+Customer -- UC6
+Customer -- UC10
+Customer -- UC13
+
+' RESTAURANT OWNER ASSOCIATIONS
+UC8 -- Owner
+UC9 -- Owner
+UC14 -- Owner
+
+' COURIER ASSOCIATIONS
+UC11 -- Courier
+UC12 -- Courier
+UC15 -- Courier
+
+legend bottom
+    Blue: Iteration 1
+    Green: Iteration 2
+    Iteration 3 adds no use case: the same system is now
+    a console client and three services.
+endlegend
+
+@enduml

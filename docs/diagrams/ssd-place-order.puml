@@ -1,0 +1,57 @@
+@startuml
+' Change log, Iteration 3: added the refusal when a needed service does not answer. Why: the system is now three services.
+title SSD - UC6 Place Order (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor Customer
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+note over Customer, System
+  Precondition: the Customer has been identified;
+  the cart contains items from one restaurant.
+end note
+
+Customer -> System : placeOrder()
+activate System
+
+alt 2a. cart is empty (BR-4)
+    System --> Customer : refusal: an order requires at least one item
+
+else 2b. no delivery address (BR-4)
+    System --> Customer : refusal: a delivery address is required
+
+else 2c. restaurant is closed at the current time (BR-10)
+    System --> Customer : refusal: restaurant is closed\n(cart unchanged)
+
+else 2d. an item in the cart is unavailable (BR-17)
+    System --> Customer : refusal: item "itemName" is unavailable\n(cart unchanged)
+
+else 2e. Catalog does not answer
+    System --> Customer : refusal: restaurant information not available\n(no Order created, cart unchanged)
+
+else 3a. subtotal < minimum basket (BR-11)
+    System --> Customer : refusal: minimumBasket, subtotal
+
+else 3b. invalid pricing or quantity (BR-1, BR-5)
+    System --> Customer : refusal: error message
+
+else 7a. the Order cannot be saved (BR-18)
+    System --> Customer : failure report\n(no Order created, cart unchanged)
+
+else valid order
+    note right of System
+      Subtotal; delivery fee from the distance between
+      the restaurant's and the delivery district (BR-12);
+      total = subtotal + delivery fee (BR-5).
+      New Order: cash on delivery, unique increasing
+      order number, status PLACED (BR-6).
+      Order saved and logged (BR-18, F18); cart emptied (BR-7).
+    end note
+    System --> Customer : receipt(orderNumber, lines, subtotal,\ndeliveryFee, total)
+end
+
+deactivate System
+@enduml

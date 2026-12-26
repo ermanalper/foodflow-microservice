@@ -1,0 +1,151 @@
+@startuml
+' Change log, Iteration 3: User merged into Customer, colours show the owner service, availability moved from Courier to MenuItem (BR-17). Why: one service owns each concept.
+' Domain model (conceptual: concepts, attributes, associations; no methods, no types)
+' The colour shows the service that owns the concept. A line between two colours is an id in the design, not an object reference.
+hide circle
+hide empty methods
+skinparam classAttributeIconSize 0
+
+class Customer #EAF8EE {
+  email
+  name
+  surname
+}
+
+class Owner #EAF3FF {
+  pin
+}
+
+class Restaurant #EAF3FF {
+  id
+  name
+  cuisine
+  openingHours
+}
+
+class Address #EAF8EE {
+  street
+}
+
+class MenuItem #EAF3FF {
+  id
+  name
+  category
+  isAvailable
+}
+
+class Cart #EAF8EE {
+}
+
+class CartLine #EAF8EE {
+  quantity
+}
+
+class Order #EAF8EE {
+  orderNumber
+  status
+  acceptedAt
+  rejectionReason
+  prepMinutes
+}
+
+class Courier #FFF3E0 {
+  id
+  name
+  pin
+  isOnline
+}
+
+class District {
+  name
+}
+
+class Distance {
+  km
+}
+
+class OrderLine #EAF8EE {
+  itemId
+  name
+  quantity
+}
+
+class PaymentMethod #EAF8EE {
+}
+
+class CashPayment #EAF8EE {
+}
+
+class Money {
+  amount
+  currency
+}
+
+note right of Restaurant
+  BR-10:
+  Items can only be added and orders
+  can only be placed during opening hours.
+  Opening hours may extend past midnight.
+end note
+
+note right of Order
+  status: PLACED, ACCEPTED, READY,
+  PICKED_UP, DELIVERED, REJECTED,
+  CANCELLED (BR-14)
+
+  waiting orders: ACCEPTED or READY,
+  no courier yet, oldest acceptedAt
+  first (BR-15)
+end note
+
+legend right
+  Blue: Catalog
+  Green: Ordering
+  Orange: Delivery
+  Grey: used by more than one service,
+  each has its own copy
+endlegend
+
+' --- Associations ---
+
+' Restaurant & Owner
+Owner "1" -- "1" Restaurant : owns >
+
+' Customer & Address
+Customer "1" -- "1" Address : has >
+
+' Menu
+Restaurant "1" -- "1..*" MenuItem : offers >
+
+' Pricing relations
+Restaurant "1" -- "1" Money : has minimum basket >
+MenuItem "1" -- "1" Money : costs >
+OrderLine "1" -- "1" Money : unit price at order time >
+
+' Cart relations
+Customer "1" -- "1" Cart : has >
+Cart "1" *-- "*" CartLine : contains >
+CartLine "*" -- "1" MenuItem : refers to >
+Cart "*" -- "0..1" Restaurant : orders from >
+
+' Order relations
+Customer "1" -- "*" Order : places >
+Order "1" *-- "1..*" OrderLine : contains >
+OrderLine "*" -- "1" MenuItem : describes >
+Order "*" -- "1" Restaurant : is prepared by >
+Order "*" -- "1" Address : is delivered to >
+Order "1" -- "1" Money : has delivery fee >
+Order "*" -- "1" PaymentMethod : is paid by >
+Order "*" -- "0..1" Courier : is delivered by >
+
+' Districts and distances (BR-12, BR-15)
+Restaurant "*" -- "1" District : is located in >
+Address "*" -- "1" District : is in >
+Courier "*" -- "1" District : is currently in >
+District "*" -- "*" District : is at distance from >
+(District, District) .. Distance
+
+' Payment
+PaymentMethod <|-- CashPayment
+
+@enduml

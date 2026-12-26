@@ -1,0 +1,198 @@
+@startuml
+' D4 design class diagram: Delivery service (port 8003), part 2 of 2: api, services, repositories, clients
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package delivery_service {
+package api {
+  class courier_router <<FastAPI router>> {
+    - service : CourierService
+    + login(request : CourierLoginRequest) : CourierResponse
+    + go_online(courier_id : str) : CourierResponse
+    + go_offline(courier_id : str) : CourierResponse
+    + assign(request : AssignmentRequest) : AssignmentResponse
+    + pick_up(courier_id : str, order_number : int) : CourierResponse
+    + deliver(courier_id : str, order_number : int) : CourierResponse
+    + view_job(courier_id : str) : JobResponse | None
+  }
+  class CourierLoginRequest <<pydantic>> {
+    + courier_id : str
+    + pin : str
+  }
+  class CourierResponse <<pydantic>> {
+    + courier_id : str
+    + online : bool
+    + district : str
+    + active_order_number : int | None
+  }
+  class AssignmentRequest <<pydantic>> {
+    + order_number : int
+    + restaurant_name : str
+    + restaurant_district : str
+    + delivery_district : str
+    + delivery_street : str
+  }
+  class AssignmentResponse <<pydantic>> {
+    + courier_id : str | None
+    + courier_name : str | None
+  }
+  class JobResponse <<pydantic>> {
+    + order_number : int
+    + order_status : str
+    + restaurant_name : str
+    + delivery_district : str
+    + delivery_street : str
+  }
+}
+
+package domain {
+  package services {
+    interface CourierService <<interface>> {
+      + login(courier_id : str, pin : str) : Courier
+      + go_online(courier_id : str) : Courier
+      + go_offline(courier_id : str) : Courier
+      + assign(order_number : int, restaurant_name : str, restaurant_district : str, delivery_district : str, delivery_street : str) : Courier | None
+      + pick_up(courier_id : str, order_number : int) : Courier
+      + deliver(courier_id : str, order_number : int) : Courier
+      + view_job(courier_id : str) : CurrentJob | None
+    }
+    class CourierServiceImpl {
+      - couriers : CourierRepository
+      - queue : JobQueueRepository
+      - dispatcher : CourierDispatcher
+      - ordering : OrderingClient
+      - clock : Clock
+      + __init__(couriers : CourierRepository, queue : JobQueueRepository, dispatcher : CourierDispatcher, ordering : OrderingClient, clock : Clock) : None
+      + login(courier_id : str, pin : str) : Courier
+      + go_online(courier_id : str) : Courier
+      + go_offline(courier_id : str) : Courier
+      + assign(order_number : int, restaurant_name : str, restaurant_district : str, delivery_district : str, delivery_street : str) : Courier | None
+      + pick_up(courier_id : str, order_number : int) : Courier
+      + deliver(courier_id : str, order_number : int) : Courier
+      + view_job(courier_id : str) : CurrentJob | None
+      - assign_waiting_jobs() : None
+    }
+  }
+  interface Clock <<interface>> {
+    + now() : datetime
+  }
+
+  package repositories {
+    interface CourierRepository <<interface>> {
+      + get(courier_id : str) : Courier | None
+      + get_all() : list[Courier]
+      + save(courier : Courier) : None
+    }
+    interface JobQueueRepository <<interface>> {
+      + list_waiting() : list[DeliveryJob]
+      + add(job : DeliveryJob) : None
+      + remove(order_number : int) : None
+    }
+
+    interface DistrictRepository <<interface>> {
+      + load() : DistrictMap
+    }
+  }
+  package clients {
+    interface OrderingClient <<interface>> {
+      + get_order_status(order_number : int) : str
+      + mark_picked_up(order_number : int) : None
+      + mark_delivered(order_number : int) : None
+      + assign_courier(order_number : int, courier_id : str, courier_name : str) : None
+    }
+  }
+}
+
+package infrastructure {
+  package dal {
+    class JsonCourierRepository {
+      - seed_path : Path
+      - state_path : Path
+      + __init__(seed_path : Path, state_path : Path) : None
+      + get(courier_id : str) : Courier | None
+      + get_all() : list[Courier]
+      + save(courier : Courier) : None
+      - to_dict(courier : Courier) : dict[str, Any]
+      - to_courier(data : dict[str, Any]) : Courier
+    }
+    class JsonJobQueueRepository {
+      - path : Path
+      + __init__(path : Path) : None
+      + list_waiting() : list[DeliveryJob]
+      + add(job : DeliveryJob) : None
+      + remove(order_number : int) : None
+      - to_dict(job : DeliveryJob) : dict[str, Any]
+      - to_job(data : dict[str, Any]) : DeliveryJob
+    }
+
+    class JsonDistrictRepository {
+      - path : Path
+      + __init__(path : Path) : None
+      + load() : DistrictMap
+    }
+  }
+  package clients {
+    class HttpOrderingClient {
+      - http : httpx.Client
+      + __init__(base_url : str, timeout : float) : None
+      + get_order_status(order_number : int) : str
+      + mark_picked_up(order_number : int) : None
+      + mark_delivered(order_number : int) : None
+      + assign_courier(order_number : int, courier_id : str, courier_name : str) : None
+    }
+  }
+
+  class SystemClock {
+    - offset : timedelta
+    + __init__(start_at : datetime | None) : None
+    + now() : datetime
+  }
+}
+}
+
+CourierServiceImpl .up.|> CourierService
+JsonCourierRepository .up.|> CourierRepository
+JsonJobQueueRepository .up.|> JobQueueRepository
+JsonDistrictRepository .up.|> DistrictRepository
+HttpOrderingClient .up.|> OrderingClient
+SystemClock .up.|> Clock
+
+note right of courier_router
+  No rules here. It maps refusals to HTTP:
+  wrong id or PIN 400, not found 404, broken
+  rule 409, ServiceUnavailableError 503.
+end note
+
+note right of CourierServiceImpl
+  GRASP Controller for UC11, UC12, UC15 and for the
+  assignment call of Ordering.
+  pick_up and deliver: check BR-16, ask Ordering to
+  change the status, then save.
+  assign: asking twice for the same order returns the
+  same answer, so Ordering can safely try again.
+  assign_waiting_jobs runs after go_online and deliver.
+  A job leaves the queue only after Ordering knows
+  its courier.
+end note
+
+' layout hints only (no meaning)
+courier_router -[hidden]right- CourierLoginRequest
+CourierLoginRequest -[hidden]right- CourierResponse
+AssignmentRequest -[hidden]right- AssignmentResponse
+AssignmentResponse -[hidden]right- JobResponse
+CourierRepository -[hidden]right- JobQueueRepository
+JobQueueRepository -[hidden]right- DistrictRepository
+OrderingClient -[hidden]right- Clock
+courier_router -[hidden]down- AssignmentRequest
+AssignmentRequest -[hidden]down- CourierService
+CourierService -[hidden]down- CourierServiceImpl
+CourierServiceImpl -[hidden]down- CourierRepository
+CourierRepository -[hidden]down- OrderingClient
+
+@enduml

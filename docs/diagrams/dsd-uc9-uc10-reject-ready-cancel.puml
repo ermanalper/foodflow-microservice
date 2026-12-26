@@ -1,0 +1,64 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC9, UC10: rejectOrder (CO13), markReady (CO14), cancelOrder
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor User as A
+box "Console client" #F5F5F5
+  participant "controller : OwnerController\nor CustomerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "orders : JsonOrderRepository" as OP
+  participant "order : Order" as O
+end box
+
+note over A : Restaurant owner (reject, ready)\nor Customer (cancel)
+alt reject
+  A -> C : reject_order(order_number, reason)
+  C -> OR : POST /orders/{order_number}/reject (RejectOrderRequest)
+  OR -> OS : reject(restaurant_id, order_number, reason) : Order
+else mark ready
+  A -> C : mark_ready(order_number)
+  C -> OR : POST /orders/{order_number}/ready (MarkReadyRequest)
+  OR -> OS : mark_ready(restaurant_id, order_number) : Order
+else cancel
+  A -> C : cancel_order(order_number)
+  C -> OR : POST /orders/{order_number}/cancel (CancelOrderRequest)
+  OR -> OS : cancel(email, order_number) : Order
+end
+activate OS
+OS -> OP : get(order_number) : Order | None
+OP --> OS : order
+note right of OS : none, or not this restaurant's or\ncustomer's -> OrderNotFoundError, 404
+alt reject
+  OS -> O : reject(reason)
+  note right of O : empty reason -> MissingRejectionReasonError, 400 (BR-13)
+else mark ready
+  OS -> O : mark_ready()
+else cancel
+  OS -> O : cancel()
+end
+note right of O
+  A change that BR-14 does not allow ->
+  InvalidStatusTransitionError, 409,
+  with the current status
+end note
+OS -> OP : save(order)
+OS --> OR : order
+deactivate OS
+OR --> C : 200 OrderResponse
+C --> A : new status
+
+note over O
+  Information Expert: the order knows its status, so every
+  transition is checked in one place.
+end note
+
+@enduml

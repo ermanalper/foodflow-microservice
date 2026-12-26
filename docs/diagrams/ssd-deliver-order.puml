@@ -1,0 +1,81 @@
+@startuml
+' Change log, Iteration 3: added the refusal when a needed service does not answer. Why: the system is now three services.
+title SSD - UC12 Deliver Order (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor Courier
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+note over Courier, System
+  Precondition: the Courier has been identified and is online;
+  an order is assigned to the Courier (an active job).
+  Extension *a. Invalid input at any step (BR-9): the system shows
+  a clear error message and the application stays active.
+  Extensions 2a, 5a, 8a. Ordering does not answer: the system refuses,
+  nothing changes and the Courier keeps the job.
+end note
+
+== View current job ==
+
+Courier -> System : viewCurrentJob()
+activate System
+alt 1a. the Courier has no current job
+    System --> Courier : message: no job
+else the Courier has a job
+    System --> Courier : job(orderNumber, restaurant,\ndeliveryAddress, status)
+end
+deactivate System
+
+== Pick up ==
+
+Courier -> System : pickUp(orderNumber)
+activate System
+alt 4a. order is not READY yet (BR-16)
+    System --> Courier : refusal: current status
+else 4b. the Courier is not the assigned courier (BR-16)
+    System --> Courier : refusal: not your order
+else assigned courier and order is READY
+    note right of System
+      Status set to PICKED_UP.
+      Change saved and logged (BR-14, BR-18, F18).
+    end note
+    System --> Courier : status PICKED_UP
+end
+deactivate System
+
+== Deliver ==
+
+Courier -> System : deliver(orderNumber)
+activate System
+alt 7a. order is not PICKED_UP (BR-14)
+    System --> Courier : refusal: current status
+else 7b. the Courier is not assigned to this order
+    System --> Courier : refusal: current status
+else assigned courier and order is PICKED_UP
+    note right of System
+      Status set to DELIVERED (final, BR-14).
+      Courier freed; courier's current district
+      set to the delivery district (BR-15).
+    end note
+    alt 9a. no order is waiting
+        note right of System
+          Nothing is assigned; the Courier
+          stays online and free.
+        end note
+    else orders are waiting
+        note right of System
+          Oldest waiting order assigned to the
+          nearest free online courier (BR-15).
+        end note
+    end
+    note right of System
+      Changes saved and logged (BR-18, F18).
+    end note
+    System --> Courier : delivery confirmed
+end
+deactivate System
+
+@enduml

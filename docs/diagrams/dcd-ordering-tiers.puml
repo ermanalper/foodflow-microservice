@@ -1,0 +1,321 @@
+@startuml
+' D4 design class diagram: Ordering service (port 8002), part 2 of 2: api, services, repositories, clients
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package ordering_service {
+package api {
+  class customer_router <<FastAPI router>> {
+    - service : CustomerService
+    + register(request : RegisterCustomerRequest) : CustomerResponse
+    + get_customer(email : str) : CustomerResponse
+    + view_cart(email : str) : CartResponse
+    + add_to_cart(email : str, request : AddCartItemRequest) : CartResponse
+    + change_quantity(email : str, item_id : str, request : ChangeQuantityRequest) : CartResponse
+    + remove_from_cart(email : str, item_id : str) : CartResponse
+    + clear_cart(email : str) : CartResponse
+  }
+  class order_router <<FastAPI router>> {
+    - service : OrderService
+    + place_order(email : str) : OrderResponse
+    + get_order(order_number : int) : OrderResponse
+    + list_customer_orders(email : str) : list[OrderResponse]
+    + list_restaurant_orders(restaurant_id : str, status : OrderStatus | None) : list[OrderResponse]
+    + cancel(order_number : int, request : CancelOrderRequest) : OrderResponse
+    + accept(order_number : int, request : AcceptOrderRequest) : OrderResponse
+    + reject(order_number : int, request : RejectOrderRequest) : OrderResponse
+    + mark_ready(order_number : int, request : MarkReadyRequest) : OrderResponse
+    + assign_courier(order_number : int, request : AssignCourierRequest) : OrderResponse
+    + pick_up(order_number : int) : OrderResponse
+    + deliver(order_number : int) : OrderResponse
+  }
+  class RegisterCustomerRequest <<pydantic>> {
+    + email : str
+    + name : str
+    + surname : str
+    + district : str
+    + street : str
+  }
+  class CustomerResponse <<pydantic>> {
+    + email : str
+    + name : str
+    + surname : str
+    + district : str
+    + street : str
+  }
+  class AddCartItemRequest <<pydantic>> {
+    + restaurant_id : str
+    + item_id : str
+    + quantity : int
+  }
+  class ChangeQuantityRequest <<pydantic>> {
+    + quantity : int
+  }
+  class LineResponse <<pydantic>> {
+    + item_id : str
+    + name : str
+    + price : Decimal
+    + quantity : int
+    + line_total : Decimal
+  }
+  class CartResponse <<pydantic>> {
+    + restaurant_name : str | None
+    + lines : list[LineResponse]
+    + subtotal : Decimal
+    + delivery_fee : Decimal
+    + total : Decimal
+  }
+  class OrderResponse <<pydantic>> {
+    + order_number : int
+    + status : OrderStatus
+    + restaurant_name : str
+    + district : str
+    + street : str
+    + lines : list[LineResponse]
+    + subtotal : Decimal
+    + delivery_fee : Decimal
+    + total : Decimal
+    + payment_method : str
+    + prep_minutes : int | None
+    + rejection_reason : str | None
+    + courier_id : str | None
+    + courier_name : str | None
+  }
+  class CancelOrderRequest <<pydantic>> {
+    + email : str
+  }
+  class AcceptOrderRequest <<pydantic>> {
+    + restaurant_id : str
+    + prep_minutes : int
+  }
+  class RejectOrderRequest <<pydantic>> {
+    + restaurant_id : str
+    + reason : str
+  }
+  class MarkReadyRequest <<pydantic>> {
+    + restaurant_id : str
+  }
+  class AssignCourierRequest <<pydantic>> {
+    + courier_id : str
+    + courier_name : str
+  }
+}
+
+package domain {
+  package services {
+    interface CustomerService <<interface>> {
+      + register(email : str, name : str, surname : str, address : Address) : Customer
+      + get_customer(email : str) : Customer
+      + view_cart(email : str) : CartSummary
+      + add_to_cart(email : str, restaurant_id : str, item_id : str, quantity : int) : CartSummary
+      + change_quantity(email : str, item_id : str, quantity : int) : CartSummary
+      + remove_from_cart(email : str, item_id : str) : CartSummary
+      + clear_cart(email : str) : CartSummary
+    }
+    class CustomerServiceImpl {
+      - customers : CustomerRepository
+      - catalog : CatalogClient
+      - districts : DistrictMap
+      - clock : Clock
+      + __init__(customers : CustomerRepository, catalog : CatalogClient, districts : DistrictMap, clock : Clock) : None
+      + register(email : str, name : str, surname : str, address : Address) : Customer
+      + get_customer(email : str) : Customer
+      + view_cart(email : str) : CartSummary
+      + add_to_cart(email : str, restaurant_id : str, item_id : str, quantity : int) : CartSummary
+      + change_quantity(email : str, item_id : str, quantity : int) : CartSummary
+      + remove_from_cart(email : str, item_id : str) : CartSummary
+      + clear_cart(email : str) : CartSummary
+    }
+    interface OrderService <<interface>> {
+      + place_order(email : str) : Order
+      + get_order(order_number : int) : Order
+      + list_customer_orders(email : str) : list[Order]
+      + list_restaurant_orders(restaurant_id : str, status : OrderStatus | None) : list[Order]
+      + cancel(email : str, order_number : int) : Order
+      + accept(restaurant_id : str, order_number : int, prep_minutes : int) : Order
+      + reject(restaurant_id : str, order_number : int, reason : str) : Order
+      + mark_ready(restaurant_id : str, order_number : int) : Order
+      + assign_courier(order_number : int, courier : CourierInfo) : Order
+      + pick_up(order_number : int) : Order
+      + deliver(order_number : int) : Order
+    }
+    class OrderServiceImpl {
+      - customers : CustomerRepository
+      - orders : OrderRepository
+      - catalog : CatalogClient
+      - delivery : DeliveryClient
+      - districts : DistrictMap
+      - clock : Clock
+      + __init__(customers : CustomerRepository, orders : OrderRepository, catalog : CatalogClient, delivery : DeliveryClient, districts : DistrictMap, clock : Clock) : None
+      + place_order(email : str) : Order
+      + get_order(order_number : int) : Order
+      + list_customer_orders(email : str) : list[Order]
+      + list_restaurant_orders(restaurant_id : str, status : OrderStatus | None) : list[Order]
+      + cancel(email : str, order_number : int) : Order
+      + accept(restaurant_id : str, order_number : int, prep_minutes : int) : Order
+      + reject(restaurant_id : str, order_number : int, reason : str) : Order
+      + mark_ready(restaurant_id : str, order_number : int) : Order
+      + assign_courier(order_number : int, courier : CourierInfo) : Order
+      + pick_up(order_number : int) : Order
+      + deliver(order_number : int) : Order
+      - require_own_order(restaurant_id : str, order_number : int) : Order
+    }
+  }
+
+  interface Clock <<interface>> {
+    + now() : datetime
+  }
+
+  package repositories {
+    interface CustomerRepository <<interface>> {
+      + get(email : str) : Customer | None
+      + save(customer : Customer) : None
+    }
+    interface OrderRepository <<interface>> {
+      + next_order_number() : int
+      + get(order_number : int) : Order | None
+      + list_by_customer(email : str) : list[Order]
+      + list_by_restaurant(restaurant_id : str) : list[Order]
+      + save(order : Order) : None
+    }
+
+    interface DistrictRepository <<interface>> {
+      + load() : DistrictMap
+    }
+  }
+  package clients {
+    interface CatalogClient <<interface>> {
+      + get_restaurant(restaurant_id : str, at : datetime) : RestaurantInfo
+      + get_menu(restaurant_id : str) : dict[str, MenuItemInfo]
+    }
+    interface DeliveryClient <<interface>> {
+      + request_courier(order : Order) : CourierInfo | None
+    }
+  }
+}
+
+package infrastructure {
+  package dal {
+    class JsonCustomerRepository {
+      - path : Path
+      + __init__(path : Path) : None
+      + get(email : str) : Customer | None
+      + save(customer : Customer) : None
+      - to_dict(customer : Customer) : dict[str, Any]
+      - to_customer(data : dict[str, Any]) : Customer
+    }
+    class JsonOrderRepository {
+      - path : Path
+      + __init__(path : Path) : None
+      + next_order_number() : int
+      + get(order_number : int) : Order | None
+      + list_by_customer(email : str) : list[Order]
+      + list_by_restaurant(restaurant_id : str) : list[Order]
+      + save(order : Order) : None
+      - to_dict(order : Order) : dict[str, Any]
+      - to_order(data : dict[str, Any]) : Order
+    }
+
+    class JsonDistrictRepository {
+      - path : Path
+      + __init__(path : Path) : None
+      + load() : DistrictMap
+    }
+  }
+  package clients {
+    class HttpCatalogClient {
+      - http : httpx.Client
+      + __init__(base_url : str, timeout : float) : None
+      + get_restaurant(restaurant_id : str, at : datetime) : RestaurantInfo
+      + get_menu(restaurant_id : str) : dict[str, MenuItemInfo]
+    }
+    class HttpDeliveryClient {
+      - http : httpx.Client
+      + __init__(base_url : str, timeout : float) : None
+      + request_courier(order : Order) : CourierInfo | None
+    }
+  }
+
+  class SystemClock {
+    - offset : timedelta
+    + __init__(start_at : datetime | None) : None
+    + now() : datetime
+  }
+}
+}
+
+CustomerServiceImpl .up.|> CustomerService
+OrderServiceImpl .up.|> OrderService
+JsonCustomerRepository .up.|> CustomerRepository
+JsonOrderRepository .up.|> OrderRepository
+JsonDistrictRepository .up.|> DistrictRepository
+HttpCatalogClient .up.|> CatalogClient
+HttpDeliveryClient .up.|> DeliveryClient
+SystemClock .up.|> Clock
+
+note right of customer_router
+  Routers hold no rules. They map refusals to HTTP:
+  bad input 400, ...NotFoundError 404, broken
+  business rule 409, ServiceUnavailableError 503.
+end note
+
+note right of CustomerServiceImpl
+  GRASP Controller for UC1 and UC5. Asks Catalog for
+  the restaurant and menu, then the Cart decides.
+  register refuses an unknown district.
+end note
+
+note right of OrderServiceImpl
+  GRASP Controller for UC6, UC9, UC10, UC13, UC14.
+  accept: the Order checks the rules, Delivery is
+  called, and only then the Order is saved. If
+  Delivery does not answer, nothing is saved.
+  status None in list_restaurant_orders: open orders.
+end note
+
+note bottom of JsonOrderRepository
+  Reads the file on every call and keeps no objects
+  in memory, so an Order that was changed but not
+  saved is simply lost: no half-saved operation.
+end note
+
+note bottom of HttpCatalogClient
+  SOLID DIP: the domain owns the client interfaces.
+  A timeout or a connection error becomes
+  ServiceUnavailableError. Tests use a fake.
+end note
+
+' layout hints only (no meaning)
+customer_router -[hidden]right- RegisterCustomerRequest
+RegisterCustomerRequest -[hidden]right- CustomerResponse
+AddCartItemRequest -[hidden]right- ChangeQuantityRequest
+ChangeQuantityRequest -[hidden]right- LineResponse
+LineResponse -[hidden]right- CartResponse
+order_router -[hidden]right- OrderResponse
+CancelOrderRequest -[hidden]right- AcceptOrderRequest
+AcceptOrderRequest -[hidden]right- RejectOrderRequest
+RejectOrderRequest -[hidden]right- MarkReadyRequest
+MarkReadyRequest -[hidden]right- AssignCourierRequest
+CustomerRepository -[hidden]right- OrderRepository
+JsonCustomerRepository -[hidden]right- JsonOrderRepository
+CatalogClient -[hidden]right- DeliveryClient
+DeliveryClient -[hidden]right- DistrictRepository
+DistrictRepository -[hidden]right- Clock
+customer_router -[hidden]down- AddCartItemRequest
+AddCartItemRequest -[hidden]down- order_router
+order_router -[hidden]down- CancelOrderRequest
+CancelOrderRequest -[hidden]down- CustomerService
+CustomerService -[hidden]down- CustomerServiceImpl
+CustomerServiceImpl -[hidden]down- OrderService
+OrderService -[hidden]down- OrderServiceImpl
+OrderServiceImpl -[hidden]down- CustomerRepository
+CustomerRepository -[hidden]down- JsonCustomerRepository
+JsonCustomerRepository -[hidden]down- CatalogClient
+
+@enduml

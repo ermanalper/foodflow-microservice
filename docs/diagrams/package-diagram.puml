@@ -1,0 +1,66 @@
+@startuml
+' Package diagram: the tiers inside a service and their dependencies (Iteration 3).
+' Ordering is drawn; Catalog and Delivery have the same tiers (Catalog has no clients package).
+' A dashed arrow is a dependency (import); a dashed arrow with a hollow head is a realization.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam packageStyle folder
+skinparam nodesep 40
+skinparam ranksep 50
+
+package "ordering_service" as o {
+  class "main.py" as omain <<composition root>>
+  package "api" as oapi <<tier>> {
+    class "routers, Pydantic models" as or
+  }
+  package "domain" as odom <<tier>> {
+    class "entities, errors" as oe
+    class "services" as os
+    package "repositories" as odr {
+      interface CustomerRepository
+      interface OrderRepository
+      interface DistrictRepository
+    }
+    package "clients" as odc {
+      interface CatalogClient
+      interface DeliveryClient
+    }
+  }
+  package "infrastructure" as oinf <<tier>> {
+    package "dal" as oid {
+      class JsonCustomerRepository
+      class JsonOrderRepository
+      class JsonDistrictRepository
+    }
+    package "clients" as oic {
+      class HttpCatalogClient
+      class HttpDeliveryClient
+    }
+  }
+}
+omain ..> or : <<create>>
+omain ..> os : <<create>>
+or ..> os
+os ..> oe
+os ..> CustomerRepository
+JsonCustomerRepository .up.|> CustomerRepository
+JsonOrderRepository .up.|> OrderRepository
+JsonDistrictRepository .up.|> DistrictRepository
+HttpCatalogClient .up.|> CatalogClient
+os ..> CatalogClient
+HttpDeliveryClient .up.|> DeliveryClient
+os ..> DeliveryClient
+
+note right of omain
+  The only module that knows
+  the implementations; it creates
+  the infrastructure classes too.
+end note
+note bottom of HttpCatalogClient
+  Dependency Inversion: infrastructure implements the
+  interfaces that the domain owns. The domain imports
+  neither api nor infrastructure, and no service
+  imports another service.
+end note
+@enduml

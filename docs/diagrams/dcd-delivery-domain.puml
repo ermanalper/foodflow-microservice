@@ -1,0 +1,108 @@
+@startuml
+' D4 design class diagram: Delivery service (port 8003), part 1 of 2: domain entities and errors
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package delivery_service {
+package domain {
+  class Courier {
+    - id : str
+    - name : str
+    - pin : str
+    - online : bool = False
+    - current_district : str
+    - active_job : DeliveryJob | None
+    + matches_pin(pin : str) : bool
+    + is_free() : bool
+    + go_online() : None
+    + go_offline() : None
+    + assign(job : DeliveryJob) : None
+    + check_has_job(order_number : int) : None
+    + complete_delivery() : None
+  }
+  class DeliveryJob <<dataclass>> {
+    + order_number : int
+    + restaurant_name : str
+    + restaurant_district : str
+    + delivery_district : str
+    + delivery_street : str
+    + requested_at : datetime
+  }
+  class CurrentJob <<dataclass>> {
+    + job : DeliveryJob
+    + order_status : str
+  }
+  class CourierDispatcher {
+    - districts : DistrictMap
+    + __init__(districts : DistrictMap) : None
+    + nearest_free(job : DeliveryJob, couriers : list[Courier]) : Courier | None
+  }
+  class DistrictMap {
+    - distances : dict[frozenset[str], float]
+    - same_district_km : float
+    + distance_km(a : str, b : str) : float
+  }
+
+  package errors {
+    class DomainError {
+      + message : str
+      + __init__(message : str) : None
+    }
+    class CourierNotFoundError
+    class InvalidCredentialsError
+    class CourierHasActiveJobError
+    class NotAssignedCourierError
+    class OrderStatusError
+    class ServiceUnavailableError
+    class PersistenceError
+  }
+}
+}
+
+CourierNotFoundError --|> DomainError
+InvalidCredentialsError --|> DomainError
+CourierHasActiveJobError --|> DomainError
+NotAssignedCourierError --|> DomainError
+OrderStatusError --|> DomainError
+ServiceUnavailableError --|> DomainError
+PersistenceError --|> DomainError
+
+note right of Courier
+  Information Expert: one job at a time, no offline
+  with a job (BR-16). After a delivery its district
+  is the delivery district (BR-15).
+end note
+
+note right of CourierDispatcher
+  Pure Fabrication: compares all couriers, which no
+  single Courier can do. Nearest free online courier,
+  tie: lowest id (BR-15).
+end note
+
+note right of DeliveryJob
+  Delivery's own view of an order: only what a
+  courier needs. Waiting jobs are served in
+  requested_at order (BR-15).
+end note
+
+' layout hints only (no meaning)
+DeliveryJob -[hidden]right- CurrentJob
+CourierNotFoundError -[hidden]right- InvalidCredentialsError
+InvalidCredentialsError -[hidden]right- CourierHasActiveJobError
+CourierHasActiveJobError -[hidden]right- NotAssignedCourierError
+OrderStatusError -[hidden]right- ServiceUnavailableError
+ServiceUnavailableError -[hidden]right- PersistenceError
+Courier -[hidden]down- DeliveryJob
+DeliveryJob -[hidden]down- CourierDispatcher
+CourierDispatcher -[hidden]down- DistrictMap
+DistrictMap -[hidden]down- DomainError
+DomainError -[hidden]down- CourierNotFoundError
+CourierNotFoundError -[hidden]down- OrderStatusError
+
+@enduml

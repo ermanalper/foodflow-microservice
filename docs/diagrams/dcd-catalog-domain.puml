@@ -1,0 +1,97 @@
+@startuml
+' D4 design class diagram: Catalog service (port 8001), part 1 of 2: domain entities and errors
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package catalog_service {
+package domain {
+  class Restaurant {
+    - id : str
+    - name : str
+    - cuisine : str
+    - district : str
+    - min_basket : Money
+    - owner : RestaurantOwnerRole
+    - opening_hours : dict[int, OpeningInterval]
+    - menu : dict[str, MenuItem]
+    + is_open_at(at : datetime) : bool
+    + matches(cuisine : str | None, district : str | None) : bool
+    + get_menu_item(item_id : str) : MenuItem
+    + create_menu_item(name : str, category : str, price : Money) : MenuItem
+  }
+  class MenuItem {
+    - id : str
+    - name : str
+    - category : str
+    - price : Money
+    - available : bool = True
+    + change_price(new_price : Money) : None
+    + set_available(available : bool) : None
+  }
+  class RestaurantOwnerRole {
+    - pin : str
+    + matches_pin(pin : str) : bool
+  }
+  class OpeningInterval <<dataclass>> {
+    + start : time
+    + end : time
+    + crosses_midnight() : bool
+  }
+  class Money <<dataclass>> {
+    + amount : Decimal
+    + currency : str = "TRY"
+    + is_positive() : bool
+  }
+
+  package errors {
+    class DomainError {
+      + message : str
+      + __init__(message : str) : None
+    }
+    class RestaurantNotFoundError
+    class MenuItemNotFoundError
+    class InvalidCredentialsError
+    class InvalidPriceError
+    class PersistenceError
+  }
+}
+}
+
+RestaurantNotFoundError --|> DomainError
+MenuItemNotFoundError --|> DomainError
+InvalidCredentialsError --|> DomainError
+InvalidPriceError --|> DomainError
+PersistenceError --|> DomainError
+
+note right of Restaurant
+  GRASP Information Expert: knows its hours, so it
+  decides open or closed (BR-10). GRASP Creator:
+  contains the MenuItems, so it creates them.
+  opening_hours key: date.weekday(); a missing
+  day means closed.
+end note
+
+note right of MenuItem
+  Information Expert: refuses a price that is
+  not positive (BR-1).
+end note
+
+' layout hints only (no meaning)
+MenuItem -[hidden]right- OpeningInterval
+RestaurantOwnerRole -[hidden]right- Money
+RestaurantNotFoundError -[hidden]right- MenuItemNotFoundError
+MenuItemNotFoundError -[hidden]right- InvalidCredentialsError
+InvalidCredentialsError -[hidden]right- InvalidPriceError
+Restaurant -[hidden]down- MenuItem
+MenuItem -[hidden]down- RestaurantOwnerRole
+RestaurantOwnerRole -[hidden]down- DomainError
+DomainError -[hidden]down- RestaurantNotFoundError
+RestaurantNotFoundError -[hidden]down- PersistenceError
+
+@enduml

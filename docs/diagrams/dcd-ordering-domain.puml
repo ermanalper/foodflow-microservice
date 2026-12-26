@@ -1,0 +1,253 @@
+@startuml
+' D4 design class diagram: Ordering service (port 8002), part 1 of 2: domain entities and errors
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package ordering_service {
+package domain {
+  class Customer {
+    - email : str
+    - name : str
+    - surname : str
+    - address : Address
+    - cart : Cart
+    + place_order(order_number : int, restaurant : RestaurantInfo, menu : dict[str, MenuItemInfo], districts : DistrictMap) : Order
+  }
+  class Address <<dataclass>> {
+    + district : str
+    + street : str
+  }
+  class Cart {
+    - restaurant_id : str | None
+    - lines : list[CartLine]
+    + is_empty() : bool
+    + add_item(restaurant : RestaurantInfo, item : MenuItemInfo, quantity : int) : None
+    + change_quantity(item_id : str, quantity : int) : None
+    + remove_item(item_id : str) : None
+    + clear() : None
+    + check_can_order(restaurant : RestaurantInfo, menu : dict[str, MenuItemInfo]) : None
+    + price_lines(menu : dict[str, MenuItemInfo]) : list[OrderLine]
+  }
+  class CartLine {
+    + MIN_QUANTITY : int = 1 {static}
+    + MAX_QUANTITY : int = 20 {static}
+    - item_id : str
+    - quantity : int
+    + increase(amount : int) : None
+    + change_quantity(quantity : int) : None
+  }
+  class CartSummary <<dataclass>> {
+    + restaurant : RestaurantInfo | None
+    + lines : list[OrderLine]
+    + delivery_fee : Money
+    + subtotal() : Money
+    + total() : Money
+  }
+  class Order {
+    - order_number : int
+    - customer_email : str
+    - delivery_address : Address
+    - restaurant_id : str
+    - restaurant_name : str
+    - restaurant_district : str
+    - lines : list[OrderLine]
+    - delivery_fee : Money
+    - payment_method : PaymentMethod
+    - status : OrderStatus = PLACED
+    - accepted_at : datetime | None
+    - prep_minutes : int | None
+    - rejection_reason : str | None
+    - courier : CourierInfo | None
+    + subtotal() : Money
+    + total() : Money
+    + is_open() : bool
+    + accept(prep_minutes : int, at : datetime) : None
+    + assign_courier(courier : CourierInfo) : None
+    + reject(reason : str) : None
+    + mark_ready() : None
+    + cancel() : None
+    + pick_up() : None
+    + deliver() : None
+    - change_status(new_status : OrderStatus) : None
+  }
+  class OrderLine <<dataclass>> {
+    + item_id : str
+    + name : str
+    + price : Money
+    + quantity : int
+    + line_total() : Money
+  }
+  enum OrderStatus {
+    PLACED
+    ACCEPTED
+    READY
+    PICKED_UP
+    DELIVERED
+    REJECTED
+    CANCELLED
+  }
+  interface PaymentMethod <<interface>> {
+    + display_name() : str
+  }
+  class CashPayment {
+    + display_name() : str
+  }
+  class Money <<dataclass>> {
+    + amount : Decimal
+    + currency : str = "TRY"
+    + __add__(other : Money) : Money
+    + __mul__(times : int) : Money
+    + __lt__(other : Money) : bool
+  }
+  class DistrictMap {
+    + BASE_FEE : Money = 15.00 TL {static}
+    + FEE_PER_KM : Money = 7.00 TL {static}
+    - distances : dict[frozenset[str], float]
+    - same_district_km : float
+    + contains(district : str) : bool
+    + distance_km(a : str, b : str) : float
+    + delivery_fee(a : str, b : str) : Money
+  }
+  class RestaurantInfo <<dataclass>> {
+    + id : str
+    + name : str
+    + district : str
+    + min_basket : Money
+    + is_open : bool
+  }
+  class MenuItemInfo <<dataclass>> {
+    + item_id : str
+    + name : str
+    + price : Money
+    + available : bool
+  }
+  class CourierInfo <<dataclass>> {
+    + courier_id : str
+    + name : str
+  }
+  package errors {
+    class DomainError {
+      + message : str
+      + __init__(message : str) : None
+    }
+    class InvalidEmailError
+    class UnknownDistrictError
+    class MissingAddressError
+    class CustomerExistsError
+    class CustomerNotFoundError
+    class RestaurantNotFoundError
+    class MenuItemNotFoundError
+    class ItemNotInCartError
+    class ItemUnavailableError
+    class RestaurantClosedError
+    class MultipleRestaurantsError
+    class InvalidQuantityError
+    class EmptyCartError
+    class BelowMinimumBasketError
+    class OrderNotFoundError
+    class InvalidPrepTimeError
+    class MissingRejectionReasonError
+    class InvalidStatusTransitionError
+    class ServiceUnavailableError
+    class PersistenceError
+  }
+}
+}
+
+CashPayment .up.|> PaymentMethod
+InvalidEmailError --|> DomainError
+UnknownDistrictError --|> DomainError
+MissingAddressError --|> DomainError
+CustomerExistsError --|> DomainError
+CustomerNotFoundError --|> DomainError
+RestaurantNotFoundError --|> DomainError
+MenuItemNotFoundError --|> DomainError
+ItemNotInCartError --|> DomainError
+ItemUnavailableError --|> DomainError
+RestaurantClosedError --|> DomainError
+MultipleRestaurantsError --|> DomainError
+InvalidQuantityError --|> DomainError
+EmptyCartError --|> DomainError
+BelowMinimumBasketError --|> DomainError
+OrderNotFoundError --|> DomainError
+InvalidPrepTimeError --|> DomainError
+MissingRejectionReasonError --|> DomainError
+InvalidStatusTransitionError --|> DomainError
+ServiceUnavailableError --|> DomainError
+PersistenceError --|> DomainError
+
+note right of Customer
+  Refuses an email without "@" (BR-8).
+  GRASP Creator: creates the Order from its cart,
+  then empties the cart (BR-7).
+end note
+
+note right of Cart
+  Information Expert: one restaurant (BR-2), one line
+  per item (BR-3), open (BR-10), available (BR-17),
+  not empty (BR-4), minimum basket (BR-11).
+  It stores item ids, not prices: the price is
+  always the live one from Catalog.
+end note
+
+note right of Order
+  Information Expert: owns every status change
+  (BR-13, BR-14). OrderLine keeps a copy of name
+  and price, so menu changes do not touch it (BR-7).
+end note
+
+note right of DistrictMap
+  Knows the distances, so it computes the fee: 15 TL
+  + 7 TL per started km, ceil(distance_km) (BR-12).
+end note
+
+note bottom of RestaurantInfo
+  RestaurantInfo and MenuItemInfo: what Ordering needs
+  to know from Catalog now. CourierInfo: the answer
+  of Delivery. They are not the entities of those
+  services (Low Coupling).
+end note
+
+' layout hints only (no meaning)
+Customer -[hidden]right- Address
+Cart -[hidden]right- CartLine
+Order -[hidden]right- OrderStatus
+OrderLine -[hidden]right- Money
+Money -[hidden]right- CartSummary
+DistrictMap -[hidden]right- PaymentMethod
+RestaurantInfo -[hidden]right- MenuItemInfo
+MenuItemInfo -[hidden]right- CourierInfo
+InvalidEmailError -[hidden]right- UnknownDistrictError
+UnknownDistrictError -[hidden]right- MissingAddressError
+MissingAddressError -[hidden]right- CustomerExistsError
+CustomerExistsError -[hidden]right- CustomerNotFoundError
+MenuItemNotFoundError -[hidden]right- ItemNotInCartError
+ItemNotInCartError -[hidden]right- ItemUnavailableError
+ItemUnavailableError -[hidden]right- RestaurantClosedError
+RestaurantClosedError -[hidden]right- MultipleRestaurantsError
+InvalidQuantityError -[hidden]right- EmptyCartError
+EmptyCartError -[hidden]right- BelowMinimumBasketError
+BelowMinimumBasketError -[hidden]right- OrderNotFoundError
+OrderNotFoundError -[hidden]right- InvalidPrepTimeError
+MissingRejectionReasonError -[hidden]right- InvalidStatusTransitionError
+InvalidStatusTransitionError -[hidden]right- ServiceUnavailableError
+ServiceUnavailableError -[hidden]right- PersistenceError
+PersistenceError -[hidden]right- RestaurantNotFoundError
+Customer -[hidden]down- Cart
+Cart -[hidden]down- Order
+Order -[hidden]down- OrderLine
+OrderLine -[hidden]down- DistrictMap
+DistrictMap -[hidden]down- RestaurantInfo
+RestaurantInfo -[hidden]down- DomainError
+DomainError -[hidden]down- InvalidEmailError
+InvalidEmailError -[hidden]down- MenuItemNotFoundError
+MenuItemNotFoundError -[hidden]down- InvalidQuantityError
+InvalidQuantityError -[hidden]down- MissingRejectionReasonError
+
+@enduml

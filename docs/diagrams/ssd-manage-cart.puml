@@ -1,0 +1,95 @@
+@startuml
+' Change log, Iteration 3: added the refusal when a needed service does not answer. Why: the system is now three services.
+title SSD - UC5 Manage Cart (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor Customer
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+note over Customer, System
+  Precondition: the Customer has been identified;
+  restaurant and menu information is available.
+  Extension *e. Invalid input at any step (BR-9): the system shows
+  a clear error message and the application stays active.
+  Extension *f. Catalog does not answer: the system refuses
+  and the cart is unchanged.
+end note
+
+== Add items ==
+
+loop the Customer continues shopping
+    Customer -> System : addItem(menuItemId, quantity)
+    activate System
+    alt 3a. quantity outside 1-20 (BR-1)
+        System --> Customer : refusal: valid range 1-20\n(cart unchanged)
+    else 3b. item has an invalid price (BR-1)
+        System --> Customer : refusal: error message\n(cart unchanged)
+    else 3c. restaurant is closed at the current time (BR-10)
+        System --> Customer : refusal: restaurant is closed\n(cart unchanged)
+    else 3d. item is unavailable (BR-17)
+        System --> Customer : refusal: item is not available\n(cart unchanged)
+    else 3e. item belongs to a different restaurant (BR-2)
+        System --> Customer : refusal: cart can contain items\nfrom only one restaurant (cart unchanged)
+    else item and quantity are valid
+        alt 4a. item already in the cart (BR-3)
+            alt 4a1. new quantity would exceed 20 (BR-1, BR-3)
+                System --> Customer : refusal: quantity limit\n(existing quantity unchanged)
+            else new quantity is within 1-20
+                System --> Customer : quantity of the existing line increased,\ntotals recalculated
+            end
+        else item not in the cart
+            System --> Customer : item added
+        end
+    end
+    deactivate System
+end
+
+== View cart ==
+
+Customer -> System : viewCart()
+activate System
+note right of System
+  Delivery fee from the distance between the restaurant's
+  district and the Customer's district (BR-12);
+  total = subtotal + delivery fee (BR-5).
+end note
+System --> Customer : cart(lines(item, quantity, lineTotal),\nsubtotal, deliveryFee, total)
+deactivate System
+
+== Change, remove or clear (at any time) ==
+
+opt *a. the Customer changes an item's quantity
+    Customer -> System : changeQuantity(menuItemId, newQuantity)
+    activate System
+    alt *d. item is not in the cart
+        System --> Customer : refusal: item not present\n(cart unchanged)
+    else *a2a. new quantity outside 1-20 (BR-1)
+        System --> Customer : refusal: valid range 1-20\n(cart unchanged)
+    else item is in the cart and quantity is valid
+        System --> Customer : cart line updated,\ntotals recalculated
+    end
+    deactivate System
+end
+
+opt *b. the Customer removes an item
+    Customer -> System : removeItem(menuItemId)
+    activate System
+    alt *d. item is not in the cart
+        System --> Customer : refusal: item not present\n(cart unchanged)
+    else item is in the cart
+        System --> Customer : cart line removed,\ntotals recalculated
+    end
+    deactivate System
+end
+
+opt *c. the Customer empties the cart
+    Customer -> System : clearCart()
+    activate System
+    System --> Customer : cart emptied
+    deactivate System
+end
+
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+' D2 component diagram: the console client, the three services and their data (Iteration 3)
+!pragma layout smetana
+title FoodFlow - services and calls
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam nodesep 70
+skinparam ranksep 60
+
+component "Console client\n(cli_frontend)" as CLI
+component "Catalog :8001\nrestaurants, menus, hours, owner PINs\nBR-1, BR-10, BR-17" as CAT
+component "Ordering :8002\ncustomers, carts, orders\nBR-1 ... BR-8, BR-11 ... BR-14, BR-17" as ORD
+component "Delivery :8003\ncouriers, waiting orders\nBR-15, BR-16" as DEL
+database "catalog_service/data" as D1
+database "ordering_service/data" as D2
+database "delivery_service/data" as D3
+
+CLI --> CAT : browse, owner login,\nmanage menu
+CLI --> ORD : customer, cart,\norders
+CLI --> DEL : courier login,\nonline, job
+ORD --> CAT : open? menu, prices
+ORD --> DEL : assign a courier
+DEL --> ORD : picked up, delivered,\ncourier of a waiting order,\norder status
+CAT --> D1
+ORD --> D2
+DEL --> D3
+
+note bottom of D2
+  All calls are synchronous REST with a timeout.
+  A service reads and writes only its own data.
+end note
+@enduml

@@ -1,0 +1,92 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC12 Deliver Order: deliver (CO20)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Courier as A
+box "Console client" #F5F5F5
+  participant "controller : CourierController" as C
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "couriers : JsonCourierRepository" as CP
+  participant "courier : Courier" as CO
+  participant "queue : JsonJobQueueRepository" as Q
+  participant "dispatcher : CourierDispatcher" as DP
+  participant "ordering : HttpOrderingClient" as HO
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "order : Order" as O
+  participant "orders : JsonOrderRepository" as OP
+end box
+
+A -> C : deliver(order_number)
+C -> DR : POST /couriers/{courier_id}/deliver/{order_number}
+activate DR
+DR -> DS : deliver(courier_id, order_number) : Courier
+activate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier
+DS -> CO : check_has_job(order_number)
+note right of CO : 7b. not this courier's order ->\nNotAssignedCourierError, 409 (BR-16)
+DS -> HO : mark_delivered(order_number)
+HO -> OR : POST /orders/{order_number}/delivered
+activate OR
+OR -> OS : deliver(order_number) : Order
+activate OS
+OS -> OP : get(order_number) : Order | None
+OP --> OS : order
+OS -> O : deliver()
+note right of O : not PICKED_UP -> InvalidStatusTransitionError (BR-14)
+OS -> OP : save(order)
+OS --> OR : order
+deactivate OS
+OR --> HO : 200 OrderResponse, status DELIVERED
+deactivate OR
+break Ordering refuses (409) or does not answer
+  HO --> DS : OrderStatusError or ServiceUnavailableError
+  DS --> DR : the same error
+  DR --> C : 409 or 503, the courier keeps the job
+end
+HO --> DS : done
+DS -> CO : complete_delivery()
+note right of CO : no job; the current district is\nthe delivery district (BR-15)
+DS -> CP : save(courier)
+DS -> DS : assign_waiting_jobs()
+activate DS
+DS -> Q : list_waiting() : list[DeliveryJob]
+Q --> DS : waiting jobs, oldest first
+DS -> CP : get_all() : list[Courier]
+CP --> DS : couriers
+loop for each waiting job (BR-15)
+  DS -> DP : nearest_free(job, couriers) : Courier | None
+  DP --> DS : free courier, or None (stop)
+  DS -> HO : assign_courier(order_number, free.id, free.name)
+  HO -> OR : POST /orders/{order_number}/courier (AssignCourierRequest)
+  OR --> HO : 200 OrderResponse
+  break Ordering does not answer
+    HO --> DS : ServiceUnavailableError
+    note right of DS : logged; the job stays in the queue
+  end
+  DS -> CO : assign(job)
+  DS -> CP : save(free courier)
+  DS -> Q : remove(order_number)
+end
+deactivate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier, with a new job if there is one
+DS --> DR : courier
+deactivate DS
+DR --> C : 200 CourierResponse
+deactivate DR
+C --> A : delivery confirmed
+
+@enduml

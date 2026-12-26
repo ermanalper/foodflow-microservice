@@ -1,0 +1,42 @@
+@startuml
+' Change log, Iteration 3: a waiting order goes to the nearest free courier. Why: corrected to match BR-15.
+title SSD - UC11 Go Online/Offline (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor Courier
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+Courier -> System : identifyCourier(courierId, pin)
+activate System
+System --> Courier : identified as courier
+deactivate System
+
+alt the Courier goes online
+    Courier -> System : goOnline()
+    activate System
+    alt an order is waiting (BR-15)
+        note right of System
+          The oldest waiting order is assigned to the
+          nearest free online courier, here this one.
+        end note
+        System --> Courier : online, assigned job(orderNumber)
+    else no order is waiting
+        System --> Courier : online, no job
+    end
+    deactivate System
+
+else the Courier goes offline
+    Courier -> System : goOffline()
+    activate System
+    alt the Courier has an active job (BR-16)
+        System --> Courier : refusal: cannot go offline with an active job
+    else the Courier has no job
+        System --> Courier : offline
+    end
+    deactivate System
+end
+
+@enduml

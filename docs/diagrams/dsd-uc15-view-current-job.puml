@@ -1,0 +1,55 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC12, UC15 View Current Job: viewCurrentJob (CO18)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor Courier as A
+box "Console client" #F5F5F5
+  participant "controller : CourierController" as C
+end box
+box "Delivery" #FFF3E0
+  participant "courier_router" as DR
+  participant "service : CourierServiceImpl" as DS
+  participant "couriers : JsonCourierRepository" as CP
+  participant "courier : Courier" as CO
+  participant "ordering : HttpOrderingClient" as HO
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+end box
+
+A -> C : show_job()
+C -> DR : GET /couriers/{courier_id}/job
+activate DR
+DR -> DS : view_job(courier_id) : CurrentJob | None
+activate DS
+DS -> CP : get(courier_id) : Courier | None
+CP --> DS : courier
+DS -> CO : active_job
+CO --> DS : job or None
+break 1a. no job
+  DS --> DR : None
+  DR --> C : 200 null
+  C --> A : no job
+end
+DS -> HO : get_order_status(order_number) : str
+HO -> OR : GET /orders/{order_number}
+OR --> HO : 200 OrderResponse
+break 2a. Ordering does not answer
+  HO --> DS : ServiceUnavailableError
+  DS --> DR : ServiceUnavailableError
+  DR --> C : 503
+end
+HO --> DS : status
+DS --> DR : CurrentJob(job, status)
+deactivate DS
+DR --> C : 200 JobResponse
+deactivate DR
+C --> A : order number, restaurant, delivery address, status
+
+@enduml

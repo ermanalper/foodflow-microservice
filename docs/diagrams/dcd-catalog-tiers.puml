@@ -1,0 +1,153 @@
+@startuml
+' D4 design class diagram: Catalog service (port 8001), part 2 of 2: api, services, repositories, clients
+' Relationships are read from the typed attributes and parameters; only realization
+' and generalization are drawn as arrows. <<interface>> is a Python Protocol.
+' <<dataclass>> means @dataclass(frozen=True); <<pydantic>> is an API request or response model.
+!pragma layout smetana
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 40
+package catalog_service {
+package api {
+  class restaurant_router <<FastAPI router>> {
+    - service : RestaurantService
+    + list_restaurants(cuisine : str | None, district : str | None) : list[RestaurantResponse]
+    + get_restaurant(restaurant_id : str) : RestaurantResponse
+    + get_menu(restaurant_id : str) : list[MenuItemResponse]
+    + get_open(restaurant_id : str, at : datetime | None) : OpenResponse
+    + login_owner(request : OwnerLoginRequest) : OwnerLoginResponse
+    + add_menu_item(restaurant_id : str, request : AddMenuItemRequest) : MenuItemResponse
+    + update_menu_item(restaurant_id : str, item_id : str, request : UpdateMenuItemRequest) : MenuItemResponse
+  }
+  class RestaurantResponse <<pydantic>> {
+    + id : str
+    + name : str
+    + cuisine : str
+    + district : str
+    + min_basket : Decimal
+    + is_open : bool
+  }
+  class MenuItemResponse <<pydantic>> {
+    + id : str
+    + name : str
+    + category : str
+    + price : Decimal
+    + available : bool
+  }
+  class OpenResponse <<pydantic>> {
+    + is_open : bool
+  }
+  class OwnerLoginRequest <<pydantic>> {
+    + restaurant_id : str
+    + pin : str
+  }
+  class OwnerLoginResponse <<pydantic>> {
+    + restaurant_id : str
+  }
+  class AddMenuItemRequest <<pydantic>> {
+    + name : str
+    + category : str
+    + price : Decimal
+  }
+  class UpdateMenuItemRequest <<pydantic>> {
+    + price : Decimal | None
+    + available : bool | None
+  }
+}
+
+package domain {
+  package services {
+    interface RestaurantService <<interface>> {
+      + find_restaurants(cuisine : str | None, district : str | None) : list[Restaurant]
+      + get_restaurant(restaurant_id : str) : Restaurant
+      + is_open(restaurant_id : str, at : datetime | None) : bool
+      + login_owner(restaurant_id : str, pin : str) : str
+      + add_menu_item(restaurant_id : str, name : str, category : str, price : Money) : MenuItem
+      + update_menu_item(restaurant_id : str, item_id : str, price : Money | None, available : bool | None) : MenuItem
+    }
+    class RestaurantServiceImpl {
+      - restaurants : RestaurantRepository
+      - clock : Clock
+      + __init__(restaurants : RestaurantRepository, clock : Clock) : None
+      + find_restaurants(cuisine : str | None, district : str | None) : list[Restaurant]
+      + get_restaurant(restaurant_id : str) : Restaurant
+      + is_open(restaurant_id : str, at : datetime | None) : bool
+      + login_owner(restaurant_id : str, pin : str) : str
+      + add_menu_item(restaurant_id : str, name : str, category : str, price : Money) : MenuItem
+      + update_menu_item(restaurant_id : str, item_id : str, price : Money | None, available : bool | None) : MenuItem
+    }
+  }
+  interface Clock <<interface>> {
+    + now() : datetime
+  }
+
+  package repositories {
+    interface RestaurantRepository <<interface>> {
+      + get_all() : list[Restaurant]
+      + get(restaurant_id : str) : Restaurant | None
+      + save(restaurant : Restaurant) : None
+    }
+  }
+}
+
+package infrastructure {
+  package dal {
+    class JsonRestaurantRepository {
+      - seed_path : Path
+      - state_path : Path
+      + __init__(seed_path : Path, state_path : Path) : None
+      + get_all() : list[Restaurant]
+      + get(restaurant_id : str) : Restaurant | None
+      + save(restaurant : Restaurant) : None
+      - to_dict(restaurant : Restaurant) : dict[str, Any]
+      - to_restaurant(data : dict[str, Any]) : Restaurant
+    }
+  }
+
+  class SystemClock {
+    - offset : timedelta
+    + __init__(start_at : datetime | None) : None
+    + now() : datetime
+  }
+}
+}
+
+RestaurantServiceImpl .up.|> RestaurantService
+JsonRestaurantRepository .up.|> RestaurantRepository
+SystemClock .up.|> Clock
+
+note right of restaurant_router
+  No rules here. It maps refusals to HTTP:
+  ...NotFoundError 404, InvalidPriceError and
+  InvalidCredentialsError 400.
+end note
+
+note right of RestaurantServiceImpl
+  GRASP Controller for browsing, owner login and
+  Manage Menu (UC2-UC4, UC8). SOLID DIP: it knows
+  only RestaurantRepository and Clock.
+end note
+
+note bottom of JsonRestaurantRepository
+  Pure Fabrication, hand-written mapping. Copies
+  data/restaurants.json to data/state/ at first
+  start; the seed file never changes. Damaged
+  state raises PersistenceError (BR-18).
+end note
+
+' layout hints only (no meaning)
+restaurant_router -[hidden]right- RestaurantResponse
+RestaurantResponse -[hidden]right- MenuItemResponse
+OpenResponse -[hidden]right- OwnerLoginRequest
+OwnerLoginRequest -[hidden]right- OwnerLoginResponse
+OwnerLoginResponse -[hidden]right- AddMenuItemRequest
+AddMenuItemRequest -[hidden]right- UpdateMenuItemRequest
+RestaurantRepository -[hidden]right- Clock
+restaurant_router -[hidden]down- OpenResponse
+OpenResponse -[hidden]down- RestaurantService
+RestaurantService -[hidden]down- RestaurantServiceImpl
+RestaurantServiceImpl -[hidden]down- RestaurantRepository
+
+@enduml

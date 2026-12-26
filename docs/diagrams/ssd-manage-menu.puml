@@ -1,0 +1,53 @@
+@startuml
+' Change log, Iteration 3: no new messages; the system is now a client and three services.
+title SSD - UC8 Manage Menu (Iteration 3)
+
+skinparam shadowing false
+hide footbox
+
+actor "Restaurant owner" as Owner
+' :System is the console client together with the three services; the calls between them are in the DSDs.
+participant ":System" as System
+
+Owner -> System : identifyOwner(restaurantId, pin)
+activate System
+System --> Owner : identified as owner of the restaurant
+deactivate System
+
+loop the owner manages the menu
+
+    alt add a menu item
+        Owner -> System : addMenuItem(name, category, price)
+        activate System
+        alt price is not positive (BR-1)
+            System --> Owner : refusal: price must be positive
+        else price is positive
+            System --> Owner : menu item added
+        end
+        deactivate System
+
+    else change the price of an item
+        Owner -> System : changePrice(menuItemId, newPrice)
+        activate System
+        alt price is not positive (BR-1)
+            System --> Owner : refusal: price must be positive
+        else price is positive
+            System --> Owner : price changed
+        end
+        deactivate System
+
+    else mark an item available or unavailable
+        Owner -> System : setAvailability(menuItemId, available)
+        activate System
+        System --> Owner : availability changed
+        deactivate System
+    end
+
+end
+
+note over Owner, System
+  Menu changes affect only carts and future orders;
+  a placed order keeps its prices (BR-7, BR-17).
+end note
+
+@enduml

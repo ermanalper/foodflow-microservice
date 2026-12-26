@@ -1,0 +1,61 @@
+@startuml
+' D5 design sequence diagram (Iteration 3). Names and types follow the DCD (dcd-*.puml).
+' A box is one process. A message between two boxes is an HTTP request; the others are method calls.
+title DSD - UC9 Process Order: acceptOrder when Delivery does not answer (6b)
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam noteBackgroundColor #FFFFE0
+skinparam ParticipantPadding 5
+hide footbox
+
+actor "Restaurant owner" as A
+box "Console client" #F5F5F5
+  participant "controller : OwnerController" as C
+end box
+box "Ordering" #EAF8EE
+  participant "order_router" as OR
+  participant "service : OrderServiceImpl" as OS
+  participant "orders : JsonOrderRepository" as OP
+  participant "order : Order" as O
+  participant "delivery : HttpDeliveryClient" as HD
+end box
+box "Delivery (stopped)" #F8D7DA
+  participant "courier_router" as DR
+end box
+
+A -> C : accept_order(order_number, prep_minutes)
+C -> OR : POST /orders/{order_number}/accept (AcceptOrderRequest)
+activate OR
+OR -> OS : accept(restaurant_id, order_number, prep_minutes) : Order
+activate OS
+OS -> OS : require_own_order(restaurant_id, order_number) : Order
+activate OS
+OS -> OP : get(order_number) : Order | None
+OP --> OS : order
+note right of OS : 3b. none, or another restaurant\n-> OrderNotFoundError, 404
+deactivate OS
+OS -> O : accept(prep_minutes, now)
+note right of O
+  4a. not 5-90 -> InvalidPrepTimeError (BR-13)
+  4b. not PLACED -> InvalidStatusTransitionError (BR-14)
+  otherwise ACCEPTED, but only in memory
+end note
+OS -> HD : request_courier(order) : CourierInfo | None
+activate HD
+
+HD ->x DR : POST /assignments (AssignmentRequest)
+note right of HD : connection error, or no answer\nwithin the timeout
+HD --> OS : ServiceUnavailableError
+deactivate HD
+note over OS, OP
+  save(order) is not called. The repository reads the file on every
+  call, so the change in memory is lost: the order is still PLACED.
+end note
+OS --> OR : ServiceUnavailableError
+deactivate OS
+OR --> C : 503, courier assignment is not available
+deactivate OR
+C --> A : "The delivery service is not available. The order was not accepted."
+note over A, C : When Delivery runs again, the owner accepts the same order.
+
+@enduml
