@@ -10,7 +10,7 @@ skinparam nodesep 40
 skinparam ranksep 50
 
 package "ordering_service" as o {
-  class "main.py" as omain <<composition root>>
+  class "dependencies.py" as omain <<composition root>>
   package "api" as oapi <<tier>> {
     class "routers, Pydantic models" as or
   }
@@ -39,7 +39,7 @@ package "ordering_service" as o {
     }
   }
 }
-omain ..> or : <<create>>
+or .up.> omain : Depends()
 omain ..> os : <<create>>
 or ..> os
 os ..> oe

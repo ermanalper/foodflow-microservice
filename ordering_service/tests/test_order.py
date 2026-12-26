@@ -1,0 +1,58 @@
+from decimal import Decimal
+
+from domain.address import Address
+from domain.cash_payment import CashPayment
+from domain.money import Money
+from domain.order import Order
+from domain.order_line import OrderLine
+from domain.order_status import OrderStatus
+from domain.restaurant_info import RestaurantInfo
+
+
+def tl(amount: str) -> Money:
+    return Money(Decimal(amount))
+
+
+def make_order(lines: list[OrderLine]) -> Order:
+    return Order(
+        order_number=1001,
+        customer_email="ayse@example.com",
+        delivery_address=Address("Kadıköy", "Moda Cad. 1"),
+        restaurant=RestaurantInfo("R1", "Kebapçı", "Üsküdar", tl("150.00"), True),
+        lines=lines,
+        delivery_fee=tl("57.00"),
+        payment_method=CashPayment(),
+    )
+
+
+LINES = [OrderLine("M1", "Adana Kebap", tl("140.00"), 2), OrderLine("M2", "Ayran", tl("20.50"), 1)]
+
+
+def test_new_order_keeps_its_data_and_is_placed() -> None:  # BR-6
+    order = make_order(LINES)
+
+    assert order.order_number == 1001
+    assert order.status is OrderStatus.PLACED
+    assert order.customer_email == "ayse@example.com"
+    assert order.delivery_address == Address("Kadıköy", "Moda Cad. 1")
+    assert (order.restaurant_id, order.restaurant_name, order.restaurant_district) == ("R1", "Kebapçı", "Üsküdar")
+    assert order.lines == LINES
+    assert order.payment_method.display_name() == "cash on delivery"
+
+
+def test_total_is_subtotal_plus_delivery_fee() -> None:  # BR-5
+    order = make_order(LINES)
+
+    assert order.subtotal() == tl("300.50")
+    assert order.delivery_fee == tl("57.00")
+    assert order.total() == tl("357.50")
+
+
+def test_lines_cannot_be_changed_from_outside() -> None:  # BR-7
+    lines = list(LINES)
+    order = make_order(lines)
+
+    lines.clear()
+    order.lines.clear()
+
+    assert order.lines == LINES

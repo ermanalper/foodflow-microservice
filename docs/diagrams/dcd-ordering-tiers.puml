@@ -10,7 +10,22 @@ skinparam classAttributeIconSize 0
 skinparam nodesep 25
 skinparam ranksep 40
 package ordering_service {
+class dependencies <<module>> {
+  + get_district_repository() : DistrictRepository
+  + get_district_map() : DistrictMap
+  + get_customer_repository() : CustomerRepository
+  + get_order_repository() : OrderRepository
+  + get_catalog_client() : CatalogClient
+  + get_delivery_client() : DeliveryClient
+  + get_clock() : Clock
+  + get_customer_service() : CustomerService
+  + get_order_service() : OrderService
+}
 package api {
+  class error_handlers <<module>> {
+    + STATUS_CODES : dict[type[DomainError], int] {static}
+    + add_error_handlers(app : FastAPI) : None
+  }
   class customer_router <<FastAPI router>> {
     - service : CustomerService
     + register(request : RegisterCustomerRequest) : CustomerResponse
@@ -260,7 +275,8 @@ HttpDeliveryClient .up.|> DeliveryClient
 SystemClock .up.|> Clock
 
 note right of customer_router
-  Routers hold no rules. They map refusals to HTTP:
+  Routers hold no rules. They get their service with
+  Depends(). error_handlers maps refusals to HTTP:
   bad input 400, ...NotFoundError 404, broken
   business rule 409, ServiceUnavailableError 503.
 end note

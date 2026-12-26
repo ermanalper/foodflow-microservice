@@ -25,3 +25,6 @@ Thumbs.db
 
 
 FoodFlow_Iteration3_Brief.pdf
+
+# Run-time state of the services
+**/data/state/
