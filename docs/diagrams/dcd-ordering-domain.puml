@@ -104,6 +104,7 @@ package domain {
     + __add__(other : Money) : Money
     + __mul__(times : int) : Money
     + __lt__(other : Money) : bool
+    + __le__(other : Money) : bool
   }
   class DistrictMap {
     + BASE_FEE : Money = 15.00 TL {static}

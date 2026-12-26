@@ -33,7 +33,7 @@ The dependencies go one way: `api → domain ← infrastructure`.
 
 The domain defines the repository and client interfaces, and `infrastructure` implements them (**Dependency Inversion Principle**). The domain can therefore be tested with fakes, without files or a running service.
 
-The `main.py` of each service is its **composition root**: it creates the repositories, clients, domain services and the clock, and connects them to the routers. The clock starts from `FOODFLOW_TIME` if it is set, otherwise the system clock is used.
+The `dependencies.py` of each service is its **composition root**: for every repository, client, domain service and the clock it has one function, such as `get_customer_service() -> CustomerService`, which creates the implementation at the first call and then always returns the same object. A router asks for it with `Depends(get_customer_service)`, so its code names only the interface, and tests replace the function with a fake (`app.dependency_overrides`). `main.py` creates the FastAPI app and calls these functions at start, so damaged data stops the service. Routers do not catch errors: `api/error_handlers.py` turns every `DomainError` into a status code in one place. The clock starts from `FOODFLOW_TIME` if it is set, otherwise the system clock is used.
 
 ## Cross-service calls
 
@@ -66,6 +66,6 @@ All calls are synchronous REST. **If the called service does not answer, the cal
 | Iteration | Change | Why |
 |---|---|---|
 | 3 | One Java program became three Python services and a console client. The `ui` tier was replaced by the `api` tier and the client; `dal` moved under `infrastructure`, next to the new `clients`. | Required by the Iteration 3 brief. |
-| 3 | `DependencyContainer` was replaced by a `main.py` in each service. | Each service starts on its own. |
+| 3 | `DependencyContainer` was replaced by a `dependencies.py` in each service. | Each service starts on its own; the routers get their services with `Depends()`. |
 | 3 | Menu changes are no longer written back into `restaurants.json`. | Catalog reads the file at first start and then uses its own `data/state/` folder, so the reference file stays unchanged. |
 | 3 | The Iteration 2 "Known deviations" section was removed. | It described Java classes that no longer exist. |
