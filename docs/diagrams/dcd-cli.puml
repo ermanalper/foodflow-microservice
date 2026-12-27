@@ -22,6 +22,8 @@ package cli_frontend {
   class Session {
     - role : Role | None
     - user_id : str | None
+    + role() : Role | None <<property>>
+    + user_id() : str | None <<property>>
     + log_in(role : Role, user_id : str) : None
     + log_out() : None
     + require(role : Role) : str
@@ -35,6 +37,10 @@ package cli_frontend {
     + message : str
     + __init__(message : str) : None
   }
+  class NotLoggedInError {
+    + message : str
+    + __init__(message : str) : None
+  }
 
 package controllers {
   class CustomerController {
@@ -43,7 +49,7 @@ package controllers {
     - session : Session
     + __init__(catalog : CatalogClient, ordering : OrderingClient, session : Session) : None
     + register() : None
-    + log_in(email : str) : None
+    + log_in() : None
     + list_restaurants(cuisine : str | None, district : str | None) : None
     + show_menu(restaurant_id : str) : None
     + show_cart() : None
@@ -126,11 +132,15 @@ package clients {
 
 class Exception <<builtin>>
 ServiceError -up-|> Exception
+NotLoggedInError -up-|> Exception
 
 note top of CommandLoop
   Turns a command line into one controller call.
-  Catches ServiceError and prints its message, so
-  no refusal or stopped service ends the client (BR-9).
+  Accepts only the commands of the current role
+  (docs/design/cli.md); whoami, help, logout and exit
+  are its own. Catches ServiceError and NotLoggedInError
+  and prints the message, so no refusal or stopped
+  service ends the client (BR-9).
   main.py creates the clients, session and controllers.
 end note
 

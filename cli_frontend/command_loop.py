@@ -1,0 +1,77 @@
+from controllers.customer_controller import CustomerController
+from errors import NotLoggedInError, ServiceError
+from session import Role, Session
+
+LOGOUT = ("logout", "Logout")
+
+# docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
+# A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
+SCREENS: dict[Role | None, list[tuple[str, str]]] = {
+    None: [
+        ("register", "Register a new customer interactively"),
+        ("login", "Login as a customer with an existing email"),
+    ],
+    Role.CUSTOMER: [LOGOUT],
+    Role.OWNER: [LOGOUT],
+    Role.COURIER: [LOGOUT],
+}
+EVERY_SCREEN = [
+    ("whoami", "Show who is logged in"),
+    ("help", "Show these commands"),
+    ("exit", "Close application"),
+]
+
+
+class CommandLoop:
+    def __init__(self, session: Session, customer: CustomerController) -> None:
+        self._session = session
+        self._customer = customer
+
+    def run(self) -> None:
+        print("Welcome to FoodFlow! Type 'help' for available commands.")
+        try:
+            while True:
+                line = input("FoodFlow > ").strip()
+                if line.lower() in ("exit", "quit"):
+                    break
+                if line:
+                    self._handle(line)
+        except (EOFError, KeyboardInterrupt):  # end of the input, Ctrl+C
+            print()
+        print("Goodbye!")
+
+    def _handle(self, line: str) -> None:
+        typed = line.split()[0]
+        command = typed.lower()
+        available = {usage.split()[0] for usage, _ in self._screen()}
+        try:
+            match command if command in available else "":
+                case "register":
+                    self._customer.register()
+                case "login":
+                    self._customer.log_in()
+                case "logout":
+                    self._session.log_out()
+                    print("Logged out successfully.")
+                case "whoami":
+                    self._who_am_i()
+                case "help":
+                    self._help()
+                case _:
+                    print(f"Unknown command: '{typed}'. Type 'help' for commands.")
+        except (ServiceError, NotLoggedInError) as error:
+            print(error.message)
+
+    def _screen(self) -> list[tuple[str, str]]:
+        return SCREENS[self._session.role] + EVERY_SCREEN
+
+    def _help(self) -> None:
+        print("Available Commands:")
+        for usage, description in self._screen():
+            print(f"  {usage:<48} - {description}")
+
+    def _who_am_i(self) -> None:
+        if self._session.role is None:
+            print("You are not logged in.")
+        else:
+            print(f"You are logged in as a {self._session.role.value} ({self._session.user_id}).")

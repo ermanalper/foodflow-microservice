@@ -11,6 +11,7 @@ hide footbox
 actor Customer as A
 box "Console client" #F5F5F5
   participant "controller : CustomerController" as C
+  participant "session : Session" as U
 end box
 box "Ordering" #EAF8EE
   participant "customer_router" as OR
@@ -21,6 +22,8 @@ box "Ordering" #EAF8EE
 end box
 
 A -> C : register()
+C -> A : asks for name, surname, email, district, street
+A --> C : answers
 C -> OR : POST /customers (RegisterCustomerRequest)
 activate OR
 OR -> OS : register(email, name, surname, address) : Customer
@@ -44,6 +47,7 @@ OS --> OR : customer
 deactivate OS
 OR --> C : 201 CustomerResponse
 deactivate OR
-C --> A : registered
+C -> U : log_in(CUSTOMER, email)
+C --> A : registered and logged in
 
 @enduml
