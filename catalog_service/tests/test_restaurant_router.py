@@ -1,13 +1,16 @@
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from api.error_handlers import add_error_handlers
 from api.restaurant_router import router
 from dependencies import DATA_DIR, get_restaurant_service
 from domain.clock import Clock
+from domain.money import Money
 from domain.services.impl.restaurant_service_impl import RestaurantServiceImpl
 from infrastructure.dal.json_restaurant_repository import JsonRestaurantRepository
 
@@ -18,12 +21,22 @@ class FixedClock(Clock):
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> TestClient:
-    repository = JsonRestaurantRepository(DATA_DIR / "restaurants.json", tmp_path / "restaurants.json")
+def state(tmp_path: Path) -> Path:
+    return tmp_path / "restaurants.json"
+
+
+@pytest.fixture
+def repository(state: Path) -> JsonRestaurantRepository:
+    return JsonRestaurantRepository(DATA_DIR / "restaurants.json", state)
+
+
+@pytest.fixture
+def client(repository: JsonRestaurantRepository) -> TestClient:
     service = RestaurantServiceImpl(repository, FixedClock())
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_restaurant_service] = lambda: service
+    add_error_handlers(app)
     return TestClient(app)
 
 
@@ -64,3 +77,51 @@ def test_empty_filter_lists_every_restaurant(client: TestClient) -> None:
 
 def test_no_match_is_an_empty_list(client: TestClient) -> None:
     assert ids(client, cuisine="Klingon") == []
+
+
+def test_get_restaurant(client: TestClient) -> None:
+    response = client.get("/restaurants/R01")
+
+    assert response.status_code == 200
+    assert response.json() == client.get("/restaurants").json()[0]
+
+
+def test_menu_shows_the_saved_price_and_availability(
+    client: TestClient, repository: JsonRestaurantRepository
+) -> None:  # UC4, BR-17
+    restaurant = repository.get("R01")
+    assert restaurant is not None
+    restaurant.get_menu_item("R01-01").change_price(Money(Decimal("199.99")))
+    restaurant.get_menu_item("R01-01").set_available(False)
+    repository.save(restaurant)
+
+    response = client.get("/restaurants/R01/menu")
+
+    assert response.status_code == 200
+    menu = response.json()
+    assert len(menu) == 7
+    assert menu[0] == {
+        "id": "R01-01",
+        "name": "Lahmacun",
+        "category": "Main",
+        "price": "199.99",
+        "available": False,
+    }
+    assert menu[1]["available"] is True
+
+
+@pytest.mark.parametrize("path", ["/restaurants/R99", "/restaurants/R99/menu"])
+def test_unknown_restaurant_is_404(client: TestClient, path: str) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "There is no restaurant R99."}
+
+
+def test_storage_error_does_not_show_the_file_path(client: TestClient, state: Path) -> None:
+    state.write_text("{", encoding="utf-8")
+
+    response = client.get("/restaurants")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "The data could not be read or saved."}

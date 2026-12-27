@@ -10,3 +10,11 @@ class RestaurantResponse(BaseModel):
     district: str
     min_basket: Decimal
     is_open: bool
+
+
+class MenuItemResponse(BaseModel):
+    id: str
+    name: str
+    category: str
+    price: Decimal
+    available: bool

@@ -5,6 +5,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from api import restaurant_router
+from api.error_handlers import add_error_handlers
 from dependencies import get_restaurant_service
 
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="FoodFlow Catalog", lifespan=lifespan)
 app.include_router(restaurant_router.router)
+add_error_handlers(app)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8001)
