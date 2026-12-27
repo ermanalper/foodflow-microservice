@@ -90,8 +90,13 @@ package controllers {
 }
 
 package clients {
-  class CatalogClient {
+  class ServiceClient {
+    - service_name : str
     - http : httpx.Client
+    + __init__(service_name : str, base_url : str, timeout : float) : None
+    # request(method : str, path : str, body : dict[str, Any] | None, query : dict[str, str | None] | None) : Any
+  }
+  class CatalogClient {
     + __init__(base_url : str, timeout : float) : None
     + list_restaurants(cuisine : str | None, district : str | None) : list[dict[str, Any]]
     + get_menu(restaurant_id : str) : list[dict[str, Any]]
@@ -100,7 +105,6 @@ package clients {
     + update_menu_item(restaurant_id : str, item_id : str, changes : dict[str, Any]) : dict[str, Any]
   }
   class OrderingClient {
-    - http : httpx.Client
     + __init__(base_url : str, timeout : float) : None
     + register(customer : dict[str, str]) : dict[str, Any]
     + get_customer(email : str) : dict[str, Any]
@@ -118,7 +122,6 @@ package clients {
     + mark_ready(restaurant_id : str, order_number : int) : dict[str, Any]
   }
   class DeliveryClient {
-    - http : httpx.Client
     + __init__(base_url : str, timeout : float) : None
     + login(courier_id : str, pin : str) : str
     + go_online(courier_id : str) : dict[str, Any]
@@ -133,6 +136,9 @@ package clients {
 class Exception <<builtin>>
 ServiceError -up-|> Exception
 NotLoggedInError -up-|> Exception
+CatalogClient -up-|> ServiceClient
+OrderingClient -up-|> ServiceClient
+DeliveryClient -up-|> ServiceClient
 
 note top of CommandLoop
   Turns a command line into one controller call.
@@ -150,7 +156,7 @@ note bottom of CourierController
   stay in the services.
 end note
 
-note bottom of DeliveryClient
+note bottom of ServiceClient
   A 4xx or 503 answer, a timeout or a connection
   error becomes a ServiceError with a clear message.
 end note

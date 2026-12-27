@@ -3,6 +3,10 @@ from errors import NotLoggedInError, ServiceError
 from session import Role, Session
 
 LOGOUT = ("logout", "Logout")
+RESTAURANTS = [
+    ("restaurants [--cuisine <c>] [--district <d>]", "List or filter restaurants"),
+    ("restaurants -i", "Filter restaurants interactively"),
+]
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -10,8 +14,9 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
     None: [
         ("register", "Register a new customer interactively"),
         ("login", "Login as a customer with an existing email"),
+        *RESTAURANTS,
     ],
-    Role.CUSTOMER: [LOGOUT],
+    Role.CUSTOMER: [*RESTAURANTS, LOGOUT],
     Role.OWNER: [LOGOUT],
     Role.COURIER: [LOGOUT],
 }
@@ -41,7 +46,7 @@ class CommandLoop:
         print("Goodbye!")
 
     def _handle(self, line: str) -> None:
-        typed = line.split()[0]
+        typed, *args = line.split()
         command = typed.lower()
         available = {usage.split()[0] for usage, _ in self._screen()}
         try:
@@ -50,6 +55,8 @@ class CommandLoop:
                     self._customer.register()
                 case "login":
                     self._customer.log_in()
+                case "restaurants":
+                    self._list_restaurants(args)
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")
@@ -61,6 +68,19 @@ class CommandLoop:
                     print(f"Unknown command: '{typed}'. Type 'help' for commands.")
         except (ServiceError, NotLoggedInError) as error:
             print(error.message)
+
+    def _list_restaurants(self, args: list[str]) -> None:
+        if args == ["-i"]:
+            filters = {
+                "--cuisine": input("Cuisine (press Enter for all): ").strip(),
+                "--district": input("District (press Enter for all): ").strip(),
+            }
+        else:
+            filters = dict(zip(args[::2], args[1::2]))
+            if len(args) % 2 or not filters.keys() <= {"--cuisine", "--district"}:
+                print(f"Usage: {RESTAURANTS[0][0]}")
+                return
+        self._customer.list_restaurants(filters.get("--cuisine"), filters.get("--district"))
 
     def _screen(self) -> list[tuple[str, str]]:
         return SCREENS[self._session.role] + EVERY_SCREEN
