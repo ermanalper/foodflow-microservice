@@ -46,6 +46,18 @@ class FakeOrderingClient(OrderingClient):
             "total": "338.00",
         }
 
+    def change_quantity(self, email: str, item_id: str, quantity: int) -> dict[str, Any]:
+        self.added = [(email, item_id, quantity)]
+        return self.get_cart(email)
+
+    def remove_from_cart(self, email: str, item_id: str) -> dict[str, Any]:
+        self.added = [added for added in self.added if added[1] != item_id]
+        return self.get_cart(email)
+
+    def clear_cart(self, email: str) -> dict[str, Any]:
+        self.added = []
+        return self.get_cart(email)
+
     def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> dict[str, Any]:
         if restaurant_id != "R01":
             raise ServiceError("no restaurant")
@@ -268,6 +280,25 @@ def test_empty_cart_and_wrong_cart_command(run: Run) -> None:
 
     assert "Your cart is empty." in printed
     assert "Usage: cart" in printed
+
+
+@pytest.mark.parametrize(
+    ("line", "message", "left"),
+    [
+        ("cart set R01-01 5", "Quantity updated. Cart subtotal: 281.00 TRY", [(EMAIL, "R01-01", 5)]),
+        ("cart remove R01-01", "Item removed. Cart subtotal: 281.00 TRY", []),
+        ("cart clear", "Your cart is now empty.", []),
+        ("cart set R01-01 two", "must be a whole number", [(EMAIL, "R01-01", 2)]),
+        ("cart set R01-01", "Usage: cart", [(EMAIL, "R01-01", 2)]),
+        ("cart remove", "Usage: cart", [(EMAIL, "R01-01", 2)]),
+        ("cart clear R01-01", "Usage: cart", [(EMAIL, "R01-01", 2)]),
+    ],
+)
+def test_cart_changes(
+    run: Run, ordering: FakeOrderingClient, line: str, message: str, left: list[tuple[str, str, int]]
+) -> None:
+    assert message in run(*REGISTER, "add R01-01 2", line)
+    assert ordering.added == left
 
 
 def test_commands_ignore_case_and_empty_lines(run: Run) -> None:

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from api.schemas.cart import AddCartItemRequest, CartResponse, LineResponse
+from api.schemas.cart import AddCartItemRequest, CartResponse, ChangeQuantityRequest, LineResponse
 from api.schemas.register_customer import CustomerResponse, RegisterCustomerRequest
 from dependencies import get_customer_service
 from domain.address import Address
@@ -40,6 +40,28 @@ def add_to_cart(
     return _to_cart_response(
         service.add_to_cart(email, request.restaurant_id, request.item_id, request.quantity)
     )
+
+
+@router.patch("/{email}/cart/items/{item_id}")
+def change_quantity(
+    email: str,
+    item_id: str,
+    request: ChangeQuantityRequest,
+    service: CustomerService = Depends(get_customer_service),
+) -> CartResponse:
+    return _to_cart_response(service.change_quantity(email, item_id, request.quantity))
+
+
+@router.delete("/{email}/cart/items/{item_id}")
+def remove_from_cart(
+    email: str, item_id: str, service: CustomerService = Depends(get_customer_service)
+) -> CartResponse:
+    return _to_cart_response(service.remove_from_cart(email, item_id))
+
+
+@router.delete("/{email}/cart")
+def clear_cart(email: str, service: CustomerService = Depends(get_customer_service)) -> CartResponse:
+    return _to_cart_response(service.clear_cart(email))
 
 
 def _to_response(customer: Customer) -> CustomerResponse:

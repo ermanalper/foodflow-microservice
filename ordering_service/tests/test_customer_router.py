@@ -54,6 +54,15 @@ class FakeCustomerService(CustomerService):
     def view_cart(self, email: str) -> CartSummary:
         return CartSummary(None, [], Money(Decimal(0)))
 
+    def change_quantity(self, email: str, item_id: str, quantity: int) -> CartSummary:
+        return self.add_to_cart(email, "R01", item_id, quantity)
+
+    def remove_from_cart(self, email: str, item_id: str) -> CartSummary:
+        return self.add_to_cart(email, "R01", f"after {item_id}", 1)
+
+    def clear_cart(self, email: str) -> CartSummary:
+        return self.view_cart(email)
+
     def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary:
         self.calls += 1
         if self.error is not None:
@@ -184,3 +193,15 @@ def test_view_empty_cart(client: TestClient) -> None:
         "delivery_fee": "0",
         "total": "0",
     }
+
+
+def test_change_remove_and_clear(client: TestClient) -> None:
+    cart = "/customers/ayse@example.com/cart"
+    changed = client.patch(f"{cart}/items/R01-01", json={"quantity": 5})
+    removed = client.delete(f"{cart}/items/R01-01")
+    cleared = client.delete(cart)
+
+    assert [response.status_code for response in (changed, removed, cleared)] == [200, 200, 200]
+    assert (changed.json()["lines"][0]["item_id"], changed.json()["lines"][0]["quantity"]) == ("R01-01", 5)
+    assert removed.json()["lines"][0]["item_id"] == "after R01-01"
+    assert cleared.json()["lines"] == []

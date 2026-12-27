@@ -74,12 +74,34 @@ class CustomerController:
 
     def add_item(self, item_id: str, quantity: str) -> None:
         email = self._session.require(Role.CUSTOMER)
-        try:
-            count = int(quantity)
-        except ValueError:
-            print("The quantity must be a whole number, e.g. 2.")
+        count = self._to_count(quantity)
+        if count is None:
             return
         restaurant_id = item_id.split("-")[0]  # R01-05 is an item of R01
         cart = self._ordering.add_to_cart(email, restaurant_id, item_id, count)
         name = next(line["name"] for line in cart["lines"] if line["item_id"] == item_id)
         print(f"Added {count} x {name}. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def change_quantity(self, item_id: str, quantity: str) -> None:
+        email = self._session.require(Role.CUSTOMER)
+        count = self._to_count(quantity)
+        if count is None:
+            return
+        cart = self._ordering.change_quantity(email, item_id, count)
+        print(f"Quantity updated. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def remove_item(self, item_id: str) -> None:
+        cart = self._ordering.remove_from_cart(self._session.require(Role.CUSTOMER), item_id)
+        print(f"Item removed. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def clear_cart(self) -> None:
+        self._ordering.clear_cart(self._session.require(Role.CUSTOMER))
+        print("Your cart is now empty.")
+
+    # Only checks that it is a number; the allowed range is a rule of the ordering service (BR-1)
+    def _to_count(self, quantity: str) -> int | None:
+        try:
+            return int(quantity)
+        except ValueError:
+            print("The quantity must be a whole number, e.g. 2.")
+            return None

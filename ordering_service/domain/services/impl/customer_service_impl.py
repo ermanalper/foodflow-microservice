@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from domain.address import Address
+from domain.cart import Cart
 from domain.cart_summary import CartSummary
 from domain.clients.catalog_client import CatalogClient
 from domain.clock import Clock
@@ -40,11 +41,8 @@ class CustomerServiceImpl(CustomerService):
 
     def view_cart(self, email: str) -> CartSummary:
         customer = self.get_customer(email)
-        restaurant_id = customer.cart.restaurant_id
-        if restaurant_id is None:  # an empty cart
-            return CartSummary(None, [], Money(Decimal(0)))
-        restaurant = self._catalog.get_restaurant(restaurant_id, self._clock.now())
-        return self._summarize(customer, restaurant, self._catalog.get_menu(restaurant_id))
+        restaurant, menu = self._ask_catalog(customer.cart)
+        return self._summarize(customer, restaurant, menu)
 
     # The catalog is asked first, so nothing is changed if it does not answer
     def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary:
@@ -58,8 +56,38 @@ class CustomerServiceImpl(CustomerService):
         self._customers.save(customer)
         return self._summarize(customer, restaurant, menu)
 
+    def change_quantity(self, email: str, item_id: str, quantity: int) -> CartSummary:
+        customer = self.get_customer(email)
+        restaurant, menu = self._ask_catalog(customer.cart)
+        customer.cart.change_quantity(item_id, quantity) #warning: lets the user change the quantity of an unavailable item. the user cannot place order with an unavailable item anyway
+        self._customers.save(customer)
+        return self._summarize(customer, restaurant, menu)
+
+    def remove_from_cart(self, email: str, item_id: str) -> CartSummary:
+        customer = self.get_customer(email)
+        restaurant, menu = self._ask_catalog(customer.cart)
+        customer.cart.remove_item(item_id)
+        self._customers.save(customer)
+        return self._summarize(customer, restaurant, menu)
+
+    # An empty cart has no prices, so this works without the catalog
+    def clear_cart(self, email: str) -> CartSummary:
+        customer = self.get_customer(email)
+        customer.cart.clear()
+        self._customers.save(customer)
+        return self._summarize(customer, None, {})
+
+    # The restaurant of the cart and its live menu; an empty cart has none
+    def _ask_catalog(self, cart: Cart) -> tuple[RestaurantInfo | None, dict[str, MenuItemInfo]]:
+        if cart.restaurant_id is None:
+            return None, {}
+        restaurant = self._catalog.get_restaurant(cart.restaurant_id, self._clock.now())
+        return restaurant, self._catalog.get_menu(cart.restaurant_id)
+
     def _summarize(
-        self, customer: Customer, restaurant: RestaurantInfo, menu: dict[str, MenuItemInfo]
+        self, customer: Customer, restaurant: RestaurantInfo | None, menu: dict[str, MenuItemInfo]
     ) -> CartSummary:
+        if restaurant is None or customer.cart.is_empty():  # empty now, or its last item was just removed
+            return CartSummary(None, [], Money(Decimal(0)))
         fee = self._districts.delivery_fee(restaurant.district, customer.address.district)
         return CartSummary(restaurant, customer.cart.price_lines(menu), fee)

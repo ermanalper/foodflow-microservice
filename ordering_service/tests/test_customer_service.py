@@ -14,6 +14,7 @@ from domain.errors import (
     DomainError,
     InvalidEmailError,
     InvalidQuantityError,
+    ItemNotInCartError,
     ItemUnavailableError,
     MenuItemNotFoundError,
     MultipleRestaurantsError,
@@ -60,6 +61,7 @@ class FakeCatalogClient(CatalogClient):
         items = [
             MenuItemInfo(f"{restaurant_id}-01", "Lahmacun", self.price, True),
             MenuItemInfo(f"{restaurant_id}-02", "Ayran", Money(Decimal("40.00")), False),
+            MenuItemInfo(f"{restaurant_id}-03", "Pide", Money(Decimal("100.00")), True),
         ]
         return {item.item_id: item for item in items}
 
@@ -210,3 +212,69 @@ def test_empty_cart_costs_nothing_and_needs_no_catalog(service: CustomerService,
     cart = service.view_cart(EMAIL)
 
     assert (cart.restaurant, cart.lines, cart.total()) == (None, [], Money(Decimal("0")))
+
+
+@pytest.fixture
+def filled(service: CustomerService) -> CustomerService:
+    service.register(EMAIL, "Ayşe", "Yılmaz", ADDRESS)
+    service.add_to_cart(EMAIL, "R01", "R01-01", 2)
+    service.add_to_cart(EMAIL, "R01", "R01-03", 1)
+    return service
+
+
+def test_change_quantity(filled: CustomerService, customers: CustomerRepository) -> None:  # CO2
+    cart = filled.change_quantity(EMAIL, "R01-01", 20)
+
+    assert cart.subtotal() == Money(Decimal("2910.00"))
+    assert lines_of(customers) == [("R01-01", 20), ("R01-03", 1)]
+
+
+def test_remove_item(filled: CustomerService, customers: CustomerRepository) -> None:  # CO3
+    cart = filled.remove_from_cart(EMAIL, "R01-01")
+
+    assert cart.subtotal() == Money(Decimal("100.00"))
+    assert lines_of(customers) == [("R01-03", 1)]
+
+
+def test_cart_without_its_last_item_is_free_for_another_restaurant(filled: CustomerService) -> None:  # CO3, BR-2
+    filled.remove_from_cart(EMAIL, "R01-01")
+    cart = filled.remove_from_cart(EMAIL, "R01-03")
+
+    assert (cart.restaurant, cart.lines, cart.total()) == (None, [], Money(Decimal("0")))
+    assert filled.add_to_cart(EMAIL, "R02", "R02-01", 1).restaurant is not None
+
+
+def test_clear_cart_needs_no_catalog(  # CO4
+    filled: CustomerService, customers: CustomerRepository, catalog: FakeCatalogClient
+) -> None:
+    catalog.answers = False
+
+    cart = filled.clear_cart(EMAIL)
+
+    assert (cart.restaurant, cart.lines, cart.total()) == (None, [], Money(Decimal("0")))
+    assert lines_of(customers) == []
+
+
+def test_refused_change_leaves_the_cart_unchanged(
+    filled: CustomerService, customers: CustomerRepository, catalog: FakeCatalogClient
+) -> None:
+    with pytest.raises(InvalidQuantityError):  # BR-1
+        filled.change_quantity(EMAIL, "R01-01", 21)
+    with pytest.raises(ItemNotInCartError):
+        filled.change_quantity(EMAIL, "R01-02", 1)
+    with pytest.raises(ItemNotInCartError):
+        filled.remove_from_cart(EMAIL, "R01-02")
+    catalog.answers = False
+    with pytest.raises(ServiceUnavailableError):
+        filled.change_quantity(EMAIL, "R01-01", 5)
+    with pytest.raises(ServiceUnavailableError):
+        filled.remove_from_cart(EMAIL, "R01-01")
+
+    assert lines_of(customers) == [("R01-01", 2), ("R01-03", 1)]
+
+
+def test_empty_cart_has_no_item_to_change(service: CustomerService) -> None:
+    service.register(EMAIL, "Ayşe", "Yılmaz", ADDRESS)
+
+    with pytest.raises(ItemNotInCartError):
+        service.change_quantity(EMAIL, "R01-01", 1)

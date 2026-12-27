@@ -9,6 +9,10 @@ class AddCartItemRequest(BaseModel):
     quantity: int
 
 
+class ChangeQuantityRequest(BaseModel):
+    quantity: int
+
+
 class LineResponse(BaseModel):
     item_id: str
     name: str
