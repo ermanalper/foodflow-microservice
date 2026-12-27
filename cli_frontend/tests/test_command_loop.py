@@ -19,6 +19,7 @@ Run = Callable[..., str]
 class FakeOrderingClient(OrderingClient):
     def __init__(self) -> None:
         self.customers: dict[str, dict[str, str]] = {}
+        self.added: list[tuple[str, str, int]] = []
 
     def register(self, customer: dict[str, str]) -> dict[str, Any]:
         if customer["email"] in self.customers:
@@ -30,6 +31,12 @@ class FakeOrderingClient(OrderingClient):
         if email not in self.customers:
             raise ServiceError("not found")
         return self.customers[email]
+
+    def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> dict[str, Any]:
+        if restaurant_id != "R01":
+            raise ServiceError("no restaurant")
+        self.added.append((email, item_id, quantity))
+        return {"lines": [{"item_id": item_id, "name": "Lahmacun"}], "subtotal": "281.0"}
 
 
 class FakeCatalogClient(CatalogClient):
@@ -71,15 +78,24 @@ def catalog() -> FakeCatalogClient:
 
 
 @pytest.fixture
+def ordering() -> FakeOrderingClient:
+    return FakeOrderingClient()
+
+
+@pytest.fixture
 def session() -> Session:
     return Session()
 
 
 @pytest.fixture
 def run(
-    session: Session, catalog: FakeCatalogClient, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    session: Session,
+    catalog: FakeCatalogClient,
+    ordering: FakeOrderingClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> Run:
-    loop = CommandLoop(session, CustomerController(catalog, FakeOrderingClient(), session))
+    loop = CommandLoop(session, CustomerController(catalog, ordering, session))
 
     def type_lines(*lines: str) -> str:
         typed = iter(lines)
@@ -120,7 +136,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
     ("role", "commands"),
     [
         (None, {"register", "login", "restaurants", "menu"}),
-        (Role.CUSTOMER, {"restaurants", "menu", "logout"}),
+        (Role.CUSTOMER, {"restaurants", "menu", "add", "logout"}),
         (Role.OWNER, {"menu", "logout"}),
         (Role.COURIER, {"logout"}),
     ],
@@ -128,7 +144,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
 def test_each_role_has_only_its_own_commands(
     run: Run, session: Session, role: Role | None, commands: set[str]
 ) -> None:
-    for command in ("register", "login", "restaurants", "menu", "logout", "whoami", "help"):
+    for command in ("register", "login", "restaurants", "menu", "add", "logout", "whoami", "help"):
         session.log_out()
         if role is not None:
             session.log_in(role, "id")
@@ -201,6 +217,24 @@ def test_menu_is_grouped_by_category(run: Run) -> None:  # UC4, BR-17
 )
 def test_menu_that_cannot_be_shown(run: Run, line: str, message: str) -> None:
     assert message in run(line)
+
+
+def test_add_item(run: Run, ordering: FakeOrderingClient) -> None:  # UC5
+    assert "Added 2 x Lahmacun. Cart subtotal: 281.00 TRY" in run(*REGISTER, "add R01-01 2")
+    assert ordering.added == [(EMAIL, "R01-01", 2)]
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("add R01-01", "Usage: add <itemId> <quantity>"),
+        ("add R01-01 two", "must be a whole number"),
+        ("add R99-01 2", "no restaurant"),
+    ],
+)
+def test_item_that_cannot_be_added(run: Run, ordering: FakeOrderingClient, line: str, message: str) -> None:
+    assert message in run(*REGISTER, line)
+    assert ordering.added == []
 
 
 def test_commands_ignore_case_and_empty_lines(run: Run) -> None:

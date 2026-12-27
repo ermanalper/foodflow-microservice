@@ -1,15 +1,22 @@
 from domain.address import Address
+from domain.cart_summary import CartSummary
+from domain.clients.catalog_client import CatalogClient
+from domain.clock import Clock
 from domain.customer import Customer
 from domain.district_map import DistrictMap
-from domain.errors import CustomerExistsError, UnknownDistrictError, CustomerNotFoundError
+from domain.errors import CustomerExistsError, CustomerNotFoundError, MenuItemNotFoundError, UnknownDistrictError
 from domain.repositories.customer_repository import CustomerRepository
 from domain.services.interfaces.customer_service import CustomerService
 
 
 class CustomerServiceImpl(CustomerService):
-    def __init__(self, customers: CustomerRepository, districts: DistrictMap) -> None:
+    def __init__(
+        self, customers: CustomerRepository, catalog: CatalogClient, districts: DistrictMap, clock: Clock
+    ) -> None:
         self._customers = customers
+        self._catalog = catalog
         self._districts = districts
+        self._clock = clock
 
     def register(self, email: str, name: str, surname: str, address: Address) -> Customer:
         if not self._districts.contains(address.district):
@@ -25,3 +32,16 @@ class CustomerServiceImpl(CustomerService):
         if customer is None:
             raise CustomerNotFoundError(f"Customer with email: {email} is not found")
         return customer
+
+    # The catalog is asked first, so nothing is changed if it does not answer
+    def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary:
+        customer = self.get_customer(email)
+        restaurant = self._catalog.get_restaurant(restaurant_id, self._clock.now())
+        menu = self._catalog.get_menu(restaurant_id)
+        item = menu.get(item_id)
+        if item is None:
+            raise MenuItemNotFoundError(f"Item {item_id} is not on the menu.")
+        customer.cart.add_item(restaurant, item, quantity)
+        self._customers.save(customer)
+        fee = self._districts.delivery_fee(restaurant.district, customer.address.district)
+        return CartSummary(restaurant, customer.cart.price_lines(menu), fee)

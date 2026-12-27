@@ -2,6 +2,7 @@ from abc import abstractmethod
 from typing import Protocol
 
 from domain.address import Address
+from domain.cart_summary import CartSummary
 from domain.customer import Customer
 
 
@@ -11,3 +12,6 @@ class CustomerService(Protocol):
 
     @abstractmethod
     def get_customer(self, email: str) -> Customer: ...
+
+    @abstractmethod
+    def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary: ...

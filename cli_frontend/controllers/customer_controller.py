@@ -57,3 +57,15 @@ class CustomerController:
             for item in items:
                 unavailable = "" if item["available"] else "  UNAVAILABLE"
                 print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TRY{unavailable}")
+
+    def add_item(self, item_id: str, quantity: str) -> None:
+        email = self._session.require(Role.CUSTOMER)
+        try:
+            count = int(quantity)
+        except ValueError:
+            print("The quantity must be a whole number, e.g. 2.")
+            return
+        restaurant_id = item_id.split("-")[0]  # R01-05 is an item of R01
+        cart = self._ordering.add_to_cart(email, restaurant_id, item_id, count)
+        name = next(line["name"] for line in cart["lines"] if line["item_id"] == item_id)
+        print(f"Added {count} x {name}. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")

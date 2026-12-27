@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -6,6 +8,7 @@ from api.customer_router import router
 from api.error_handlers import add_error_handlers
 from dependencies import get_customer_service
 from domain.address import Address
+from domain.cart_summary import CartSummary
 from domain.customer import Customer
 from domain.errors import (
     CustomerExistsError,
@@ -14,8 +17,13 @@ from domain.errors import (
     InvalidEmailError,
     MenuItemNotFoundError,
     PersistenceError,
+    RestaurantNotFoundError,
+    ServiceUnavailableError,
     UnknownDistrictError,
 )
+from domain.money import Money
+from domain.order_line import OrderLine
+from domain.restaurant_info import RestaurantInfo
 from domain.services.interfaces.customer_service import CustomerService
 
 BODY = {
@@ -42,6 +50,16 @@ class FakeCustomerService(CustomerService):
         if self.error is not None:
             raise self.error
         return Customer(email, "Ayşe", "Yılmaz", Address("Kadıköy", "Moda Cad. 1"))
+
+    def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return CartSummary(
+            RestaurantInfo(restaurant_id, "Usta", "Kadıköy", Money(Decimal("150")), True),
+            [OrderLine(item_id, "Lahmacun", Money(Decimal("140.50")), quantity)],
+            Money(Decimal("29.00")),
+        )
 
 
 @pytest.fixture
@@ -87,6 +105,8 @@ def test_unknown_customer_is_404(client: TestClient, service: FakeCustomerServic
         (InvalidEmailError("refused"), 400),
         (UnknownDistrictError("refused"), 400),
         (MenuItemNotFoundError("refused"), 404),
+        (RestaurantNotFoundError("refused"), 404),
+        (ServiceUnavailableError("refused"), 503),
         (CustomerExistsError("refused"), 409),
     ],
 )
@@ -122,4 +142,29 @@ def test_missing_field_is_400_and_names_the_field(client: TestClient, service: F
 
     assert response.status_code == 400
     assert "email" in response.json()["detail"]
+    assert service.calls == 0
+
+
+def test_add_to_cart(client: TestClient) -> None:
+    item = {"restaurant_id": "R01", "item_id": "R01-01", "quantity": 2}
+
+    response = client.post("/customers/ayse@example.com/cart/items", json=item)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "restaurant_name": "Usta",
+        "lines": [
+            {"item_id": "R01-01", "name": "Lahmacun", "price": "140.50", "quantity": 2, "line_total": "281.00"}
+        ],
+        "subtotal": "281.00",
+        "delivery_fee": "29.00",
+        "total": "310.00",
+    }
+
+
+@pytest.mark.parametrize("change", [{"restaurant_id": ""}, {"quantity": "two"}, {"quantity": 1.5}])
+def test_wrong_cart_item_is_400(client: TestClient, service: FakeCustomerService, change: dict[str, object]) -> None:
+    item = {"restaurant_id": "R01", "item_id": "R01-01", "quantity": 2} | change
+
+    assert client.post("/customers/ayse@example.com/cart/items", json=item).status_code == 400
     assert service.calls == 0

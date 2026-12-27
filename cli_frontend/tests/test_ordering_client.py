@@ -52,3 +52,12 @@ def test_stopped_service_becomes_a_service_error(failure: httpx.RequestError) ->
 
     with pytest.raises(ServiceError, match="not available"):
         client_with(answer).get_customer("a@b")
+
+
+def test_add_to_cart_posts_the_item() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.path) == ("POST", "/customers/ayse@example.com/cart/items")
+        assert json.loads(request.content) == {"restaurant_id": "R01", "item_id": "R01-01", "quantity": 2}
+        return httpx.Response(200, json={"lines": []})
+
+    assert client_with(answer).add_to_cart("ayse@example.com", "R01", "R01-01", 2) == {"lines": []}

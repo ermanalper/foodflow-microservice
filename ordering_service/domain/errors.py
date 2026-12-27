@@ -55,5 +55,14 @@ class BelowMinimumBasketError(DomainError):
 class PersistenceError(DomainError):
     pass
 
+
 class CustomerNotFoundError(DomainError):
+    pass
+
+
+class RestaurantNotFoundError(DomainError):
+    pass
+
+
+class ServiceUnavailableError(DomainError):
     pass

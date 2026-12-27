@@ -13,6 +13,8 @@ from domain.errors import (
     MenuItemNotFoundError,
     MissingAddressError,
     PersistenceError,
+    RestaurantNotFoundError,
+    ServiceUnavailableError,
     UnknownDistrictError,
 )
 
@@ -25,8 +27,10 @@ STATUS_CODES: dict[type[DomainError], int] = {
     MissingAddressError: 400,
     InvalidQuantityError: 400,
     CustomerNotFoundError: 404,
+    RestaurantNotFoundError: 404,
     MenuItemNotFoundError: 404,
     ItemNotInCartError: 404,
+    ServiceUnavailableError: 503,
 }
 
 

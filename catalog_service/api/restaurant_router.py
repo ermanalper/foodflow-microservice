@@ -1,6 +1,8 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends
 
-from api.schemas.restaurant_schema import MenuItemResponse, RestaurantResponse
+from api.schemas.restaurant_schema import MenuItemResponse, OpenResponse, RestaurantResponse
 from dependencies import get_restaurant_service
 from domain.menu_item import MenuItem
 from domain.restaurant import Restaurant
@@ -31,6 +33,15 @@ def get_menu(
     restaurant_id: str, service: RestaurantService = Depends(get_restaurant_service)
 ) -> list[MenuItemResponse]:
     return [_to_item_response(item) for item in service.get_restaurant(restaurant_id).menu.values()]
+
+
+@router.get("/{restaurant_id}/open")
+def get_open(
+    restaurant_id: str,
+    at: datetime | None = None,
+    service: RestaurantService = Depends(get_restaurant_service),
+) -> OpenResponse:
+    return OpenResponse(is_open=service.is_open(restaurant_id, at))
 
 
 def _to_response(restaurant: Restaurant, is_open: bool) -> RestaurantResponse:

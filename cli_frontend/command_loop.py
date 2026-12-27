@@ -8,6 +8,7 @@ RESTAURANTS = [
     ("restaurants -i", "Filter restaurants interactively"),
 ]
 MENU = ("menu <restaurantId>", "Show the menu of a restaurant")
+ADD = ("add <itemId> <quantity>", "Add an item to the cart")
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -18,7 +19,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         *RESTAURANTS,
         MENU,
     ],
-    Role.CUSTOMER: [*RESTAURANTS, MENU, LOGOUT],
+    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, LOGOUT],
     Role.OWNER: [MENU, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
@@ -64,6 +65,11 @@ class CommandLoop:
                         self._customer.show_menu(args[0])
                     else:
                         print(f"Usage: {MENU[0]}")
+                case "add":
+                    if len(args) == 2:
+                        self._customer.add_item(args[0], args[1])
+                    else:
+                        print(f"Usage: {ADD[0]}")
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")

@@ -38,3 +38,4 @@ def test_refused_increase_changes_nothing(amount: int) -> None:
     with pytest.raises(InvalidQuantityError):
         line.increase(amount)
     assert line.quantity == 15
+

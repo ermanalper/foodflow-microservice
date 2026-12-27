@@ -10,7 +10,7 @@ services:
   ordering:
     build: { context: ./ordering_service, dockerfile: ../Dockerfile }
     ports: ["127.0.0.1:8002:8002"]
-    environment: ["PORT=8002", "TZ=Europe/Istanbul", "FOODFLOW_TIME"]
+    environment: ["PORT=8002", "TZ=Europe/Istanbul", "FOODFLOW_TIME", "CATALOG_URL=http://catalog:8001"]
     volumes: ["./ordering_service/data/state:/app/data/state"]
 
   delivery:
