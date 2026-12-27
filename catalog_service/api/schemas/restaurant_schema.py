@@ -12,6 +12,10 @@ class RestaurantResponse(BaseModel):
     is_open: bool
 
 
+class OpenResponse(BaseModel):
+    is_open: bool
+
+
 class MenuItemResponse(BaseModel):
     id: str
     name: str

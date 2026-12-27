@@ -52,3 +52,39 @@ def test_stopped_service_becomes_a_service_error(failure: httpx.RequestError) ->
 
     with pytest.raises(ServiceError, match="not available"):
         client_with(answer).get_customer("a@b")
+
+
+def test_add_to_cart_posts_the_item() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.path) == ("POST", "/customers/ayse@example.com/cart/items")
+        assert json.loads(request.content) == {"restaurant_id": "R01", "item_id": "R01-01", "quantity": 2}
+        return httpx.Response(200, json={"lines": []})
+
+    assert client_with(answer).add_to_cart("ayse@example.com", "R01", "R01-01", 2) == {"lines": []}
+
+
+def test_get_cart() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.path) == ("GET", "/customers/ayse@example.com/cart")
+        return httpx.Response(200, json={"lines": []})
+
+    assert client_with(answer).get_cart("ayse@example.com") == {"lines": []}
+
+
+def test_change_remove_and_clear_requests() -> None:
+    requests: list[tuple[str, bytes, bytes]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.raw_path, request.content))
+        return httpx.Response(200, json={"lines": []})
+
+    client = client_with(answer)
+    client.change_quantity("a@b", "R01/01", 5)
+    client.remove_from_cart("a@b", "R01/01")
+    client.clear_cart("a@b")
+
+    assert requests == [
+        ("PATCH", b"/customers/a%40b/cart/items/R01%2F01", b'{"quantity":5}'),
+        ("DELETE", b"/customers/a%40b/cart/items/R01%2F01", b""),
+        ("DELETE", b"/customers/a%40b/cart", b""),
+    ]

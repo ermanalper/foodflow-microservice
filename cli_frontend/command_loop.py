@@ -8,6 +8,13 @@ RESTAURANTS = [
     ("restaurants -i", "Filter restaurants interactively"),
 ]
 MENU = ("menu <restaurantId>", "Show the menu of a restaurant")
+ADD = ("add <itemId> <quantity>", "Add an item to the cart")
+CART = [
+    ("cart", "Show the cart"),
+    ("cart set <itemId> <quantity>", "Change the quantity of an item"),
+    ("cart remove <itemId>", "Remove an item from the cart"),
+    ("cart clear", "Empty the cart"),
+]
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -18,7 +25,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         *RESTAURANTS,
         MENU,
     ],
-    Role.CUSTOMER: [*RESTAURANTS, MENU, LOGOUT],
+    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, LOGOUT],
     Role.OWNER: [MENU, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
@@ -64,6 +71,13 @@ class CommandLoop:
                         self._customer.show_menu(args[0])
                     else:
                         print(f"Usage: {MENU[0]}")
+                case "add":
+                    if len(args) == 2:
+                        self._customer.add_item(args[0], args[1])
+                    else:
+                        print(f"Usage: {ADD[0]}")
+                case "cart":
+                    self._cart(args)
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")
@@ -88,6 +102,19 @@ class CommandLoop:
                 print(f"Usage: {RESTAURANTS[0][0]}")
                 return
         self._customer.list_restaurants(filters.get("--cuisine"), filters.get("--district"))
+
+    def _cart(self, args: list[str]) -> None:
+        match args:
+            case []:
+                self._customer.show_cart()
+            case ["set", item_id, quantity]:
+                self._customer.change_quantity(item_id, quantity)
+            case ["remove", item_id]:
+                self._customer.remove_item(item_id)
+            case ["clear"]:
+                self._customer.clear_cart()
+            case _:
+                print("Usage: " + " | ".join(usage for usage, _ in CART))
 
     def _screen(self) -> list[tuple[str, str]]:
         return SCREENS[self._session.role] + EVERY_SCREEN

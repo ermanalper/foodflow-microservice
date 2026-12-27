@@ -57,3 +57,51 @@ class CustomerController:
             for item in items:
                 unavailable = "" if item["available"] else "  UNAVAILABLE"
                 print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TRY{unavailable}")
+
+    def show_cart(self) -> None:
+        cart = self._ordering.get_cart(self._session.require(Role.CUSTOMER))
+        if not cart["lines"]:
+            print("Your cart is empty.")
+            return
+        print(f"Cart - {cart['restaurant_name']}")
+        for line in cart["lines"]:
+            print(
+                f"  {line['item_id']:<7} {line['name']:<24} {line['quantity']:>2} x {Decimal(line['price']):>8.2f} "
+                f"= {Decimal(line['line_total']):>9.2f} TRY"
+            )
+        for label, amount in (("Subtotal", "subtotal"), ("Delivery fee", "delivery_fee"), ("Total", "total")):
+            print(f"  {label:<48} {Decimal(cart[amount]):>9.2f} TRY")
+
+    def add_item(self, item_id: str, quantity: str) -> None:
+        email = self._session.require(Role.CUSTOMER)
+        count = self._to_count(quantity)
+        if count is None:
+            return
+        restaurant_id = item_id.split("-")[0]  # R01-05 is an item of R01
+        cart = self._ordering.add_to_cart(email, restaurant_id, item_id, count)
+        name = next(line["name"] for line in cart["lines"] if line["item_id"] == item_id)
+        print(f"Added {count} x {name}. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def change_quantity(self, item_id: str, quantity: str) -> None:
+        email = self._session.require(Role.CUSTOMER)
+        count = self._to_count(quantity)
+        if count is None:
+            return
+        cart = self._ordering.change_quantity(email, item_id, count)
+        print(f"Quantity updated. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def remove_item(self, item_id: str) -> None:
+        cart = self._ordering.remove_from_cart(self._session.require(Role.CUSTOMER), item_id)
+        print(f"Item removed. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+
+    def clear_cart(self) -> None:
+        self._ordering.clear_cart(self._session.require(Role.CUSTOMER))
+        print("Your cart is now empty.")
+
+    # Only checks that it is a number; the allowed range is a rule of the ordering service (BR-1)
+    def _to_count(self, quantity: str) -> int | None:
+        try:
+            return int(quantity)
+        except ValueError:
+            print("The quantity must be a whole number, e.g. 2.")
+            return None

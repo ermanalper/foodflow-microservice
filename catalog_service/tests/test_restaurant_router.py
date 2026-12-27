@@ -110,12 +110,21 @@ def test_menu_shows_the_saved_price_and_availability(
     assert menu[1]["available"] is True
 
 
-@pytest.mark.parametrize("path", ["/restaurants/R99", "/restaurants/R99/menu"])
+@pytest.mark.parametrize("path", ["/restaurants/R99", "/restaurants/R99/menu", "/restaurants/R99/open"])
 def test_unknown_restaurant_is_404(client: TestClient, path: str) -> None:
     response = client.get(path)
 
     assert response.status_code == 404
     assert response.json() == {"detail": "There is no restaurant R99."}
+
+
+def test_open_at_a_given_time_or_now(client: TestClient) -> None:  # BR-10
+    assert client.get("/restaurants/R01/open").json() == {"is_open": True}
+    assert client.get("/restaurants/R01/open", params={"at": "2026-11-23T09:00:00"}).json() == {"is_open": False}
+
+
+def test_open_refuses_a_wrong_time(client: TestClient) -> None:
+    assert client.get("/restaurants/R01/open", params={"at": "noon"}).status_code == 400
 
 
 def test_storage_error_does_not_show_the_file_path(client: TestClient, state: Path) -> None:
