@@ -98,6 +98,21 @@ class CustomerController:
         self._ordering.clear_cart(self._session.require(Role.CUSTOMER))
         print("Your cart is now empty.")
 
+    def place_order(self) -> None:
+        order = self._ordering.place_order(self._session.require(Role.CUSTOMER))
+        print(f"\n--- RECEIPT: ORDER {order['order_number']} ---")
+        print(f"Restaurant: {order['restaurant_name']}")
+        print(f"Deliver to: {order['street']}, {order['district']}")
+        for line in order["lines"]:
+            print(
+                f"  {line['item_id']:<7} {line['name']:<24} {line['quantity']:>2} x {Decimal(line['price']):>8.2f} "
+                f"= {Decimal(line['line_total']):>9.2f} TRY"
+            )
+        for label, amount in (("Subtotal", "subtotal"), ("Delivery fee", "delivery_fee"), ("Total", "total")):
+            print(f"  {label:<48} {Decimal(order[amount]):>9.2f} TRY")
+        print(f"Payment: {order['payment_method']}")
+        print(f"Status: {order['status']}")
+
     # Only checks that it is a number; the allowed range is a rule of the ordering service (BR-1)
     def _to_count(self, quantity: str) -> int | None:
         try:

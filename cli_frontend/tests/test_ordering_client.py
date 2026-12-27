@@ -71,6 +71,14 @@ def test_get_cart() -> None:
     assert client_with(answer).get_cart("ayse@example.com") == {"lines": []}
 
 
+def test_place_order() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.raw_path) == ("POST", b"/customers/a%40b/orders")
+        return httpx.Response(201, json={"order_number": 1001})
+
+    assert client_with(answer).place_order("a@b") == {"order_number": 1001}
+
+
 def test_change_remove_and_clear_requests() -> None:
     requests: list[tuple[str, bytes, bytes]] = []
 

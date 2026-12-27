@@ -64,6 +64,20 @@ class FakeOrderingClient(OrderingClient):
         self.added.append((email, item_id, quantity))
         return {"lines": [{"item_id": item_id, "name": "Lahmacun"}], "subtotal": "281.0"}
 
+    def place_order(self, email: str) -> dict[str, Any]:
+        cart = self.get_cart(email)
+        if not cart["lines"]:
+            raise ServiceError("Your cart is empty.")
+        self.added = []
+        return {
+            **cart,
+            "order_number": 1001,
+            "status": "PLACED",
+            "district": "Kadıköy",
+            "street": "Moda 1",
+            "payment_method": "cash on delivery",
+        }
+
 
 class FakeCatalogClient(CatalogClient):
     def __init__(self) -> None:
@@ -162,7 +176,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
     ("role", "commands"),
     [
         (None, {"register", "login", "restaurants", "menu"}),
-        (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "logout"}),
+        (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "order", "logout"}),
         (Role.OWNER, {"menu", "logout"}),
         (Role.COURIER, {"logout"}),
     ],
@@ -170,7 +184,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
 def test_each_role_has_only_its_own_commands(
     run: Run, session: Session, role: Role | None, commands: set[str]
 ) -> None:
-    for command in ("register", "login", "restaurants", "menu", "add", "cart", "logout", "whoami", "help"):
+    for command in ("register", "login", "restaurants", "menu", "add", "cart", "order", "logout", "whoami", "help"):
         session.log_out()
         if role is not None:
             session.log_in(role, "id")
@@ -299,6 +313,32 @@ def test_cart_changes(
 ) -> None:
     assert message in run(*REGISTER, "add R01-01 2", line)
     assert ordering.added == left
+
+
+def test_order_shows_the_receipt_and_empties_the_cart(run: Run) -> None:  # UC6
+    lines = [line.split() for line in run(*REGISTER, "add R01-01 2", "order", "cart").splitlines()]
+
+    start = lines.index(["---", "RECEIPT:", "ORDER", "1001", "---"])
+    assert lines[start + 1 : start + 10] == [
+        ["Restaurant:", "Usta"],
+        ["Deliver", "to:", "Moda", "1,", "Kadıköy"],
+        ["R01-01", "Lahmacun", "2", "x", "140.50", "=", "281.00", "TRY"],
+        ["Subtotal", "281.00", "TRY"],
+        ["Delivery", "fee", "57.00", "TRY"],
+        ["Total", "338.00", "TRY"],
+        ["Payment:", "cash", "on", "delivery"],
+        ["Status:", "PLACED"],
+        ["Your", "cart", "is", "empty."],
+    ]
+
+
+def test_order_that_is_refused_shows_the_message(run: Run) -> None:  # BR-9
+    printed = run(*REGISTER, "order", "order now", "whoami")
+
+    assert "Your cart is empty." in printed
+    assert "Usage: order" in printed
+    assert "RECEIPT" not in printed
+    assert "You are logged in" in printed
 
 
 def test_commands_ignore_case_and_empty_lines(run: Run) -> None:
