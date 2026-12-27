@@ -61,3 +61,11 @@ def test_add_to_cart_posts_the_item() -> None:
         return httpx.Response(200, json={"lines": []})
 
     assert client_with(answer).add_to_cart("ayse@example.com", "R01", "R01-01", 2) == {"lines": []}
+
+
+def test_get_cart() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.path) == ("GET", "/customers/ayse@example.com/cart")
+        return httpx.Response(200, json={"lines": []})
+
+    assert client_with(answer).get_cart("ayse@example.com") == {"lines": []}

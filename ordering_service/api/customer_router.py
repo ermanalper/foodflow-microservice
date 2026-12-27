@@ -26,6 +26,11 @@ def get_customer(email: str, service: CustomerService = Depends(get_customer_ser
     return _to_response(service.get_customer(email))
 
 
+@router.get("/{email}/cart")
+def view_cart(email: str, service: CustomerService = Depends(get_customer_service)) -> CartResponse:
+    return _to_cart_response(service.view_cart(email))
+
+
 @router.post("/{email}/cart/items")
 def add_to_cart(
     email: str,

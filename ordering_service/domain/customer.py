@@ -44,4 +44,4 @@ class Customer:
         menu: dict[str, MenuItemInfo],
         districts: DistrictMap,
     ) -> Order:
-        pass  # TODO
+        raise NotImplementedError #TODO

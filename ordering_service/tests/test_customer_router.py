@@ -51,6 +51,9 @@ class FakeCustomerService(CustomerService):
             raise self.error
         return Customer(email, "Ayşe", "Yılmaz", Address("Kadıköy", "Moda Cad. 1"))
 
+    def view_cart(self, email: str) -> CartSummary:
+        return CartSummary(None, [], Money(Decimal(0)))
+
     def add_to_cart(self, email: str, restaurant_id: str, item_id: str, quantity: int) -> CartSummary:
         self.calls += 1
         if self.error is not None:
@@ -168,3 +171,16 @@ def test_wrong_cart_item_is_400(client: TestClient, service: FakeCustomerService
 
     assert client.post("/customers/ayse@example.com/cart/items", json=item).status_code == 400
     assert service.calls == 0
+
+
+def test_view_empty_cart(client: TestClient) -> None:
+    response = client.get("/customers/ayse@example.com/cart")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "restaurant_name": None,
+        "lines": [],
+        "subtotal": "0",
+        "delivery_fee": "0",
+        "total": "0",
+    }

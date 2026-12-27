@@ -58,6 +58,20 @@ class CustomerController:
                 unavailable = "" if item["available"] else "  UNAVAILABLE"
                 print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TRY{unavailable}")
 
+    def show_cart(self) -> None:
+        cart = self._ordering.get_cart(self._session.require(Role.CUSTOMER))
+        if not cart["lines"]:
+            print("Your cart is empty.")
+            return
+        print(f"Cart - {cart['restaurant_name']}")
+        for line in cart["lines"]:
+            print(
+                f"  {line['item_id']:<7} {line['name']:<24} {line['quantity']:>2} x {Decimal(line['price']):>8.2f} "
+                f"= {Decimal(line['line_total']):>9.2f} TRY"
+            )
+        for label, amount in (("Subtotal", "subtotal"), ("Delivery fee", "delivery_fee"), ("Total", "total")):
+            print(f"  {label:<48} {Decimal(cart[amount]):>9.2f} TRY")
+
     def add_item(self, item_id: str, quantity: str) -> None:
         email = self._session.require(Role.CUSTOMER)
         try:

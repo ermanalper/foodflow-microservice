@@ -48,6 +48,7 @@ class FakeCustomerRepository(CustomerRepository):
 class FakeCatalogClient(CatalogClient):
     def __init__(self) -> None:
         self.answers = True
+        self.price = Money(Decimal("140.50"))
 
     def get_restaurant(self, restaurant_id: str, at: datetime) -> RestaurantInfo:
         assert at == NOW
@@ -57,7 +58,7 @@ class FakeCatalogClient(CatalogClient):
         if not self.answers:
             raise ServiceUnavailableError("no answer")
         items = [
-            MenuItemInfo(f"{restaurant_id}-01", "Lahmacun", Money(Decimal("140.50")), True),
+            MenuItemInfo(f"{restaurant_id}-01", "Lahmacun", self.price, True),
             MenuItemInfo(f"{restaurant_id}-02", "Ayran", Money(Decimal("40.00")), False),
         ]
         return {item.item_id: item for item in items}
@@ -184,4 +185,28 @@ def test_cart_is_unchanged_if_the_catalog_does_not_answer(
 
 def test_unknown_customer_has_no_cart(service: CustomerService) -> None:
     with pytest.raises(CustomerNotFoundError):
+        service.view_cart(EMAIL)
+    with pytest.raises(CustomerNotFoundError):
         service.add_to_cart(EMAIL, "R01", "R01-01", 1)
+
+
+def test_view_cart_uses_the_current_prices(service: CustomerService, catalog: FakeCatalogClient) -> None:  # CO5, BR-17
+    service.register(EMAIL, "Ayşe", "Yılmaz", ADDRESS)
+    service.add_to_cart(EMAIL, "R01", "R01-01", 2)
+    catalog.price = Money(Decimal("150.00"))
+
+    cart = service.view_cart(EMAIL)
+
+    assert cart.restaurant is not None and cart.restaurant.id == "R01"
+    assert [(line.item_id, line.quantity) for line in cart.lines] == [("R01-01", 2)]
+    assert cart.subtotal() == Money(Decimal("300.00"))
+    assert cart.total() == Money(Decimal("357.00"))
+
+
+def test_empty_cart_costs_nothing_and_needs_no_catalog(service: CustomerService, catalog: FakeCatalogClient) -> None:
+    service.register(EMAIL, "Ayşe", "Yılmaz", ADDRESS)
+    catalog.answers = False
+
+    cart = service.view_cart(EMAIL)
+
+    assert (cart.restaurant, cart.lines, cart.total()) == (None, [], Money(Decimal("0")))
