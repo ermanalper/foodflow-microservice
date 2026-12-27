@@ -88,6 +88,6 @@ class Restaurant:
         return item
 
 
-# casefold() alone keeps ı apart from I, and turns İ into i plus a combining dot
+# casefold() alone keeps ı apart from I, and turns İ into i plus a combining dot and upper-lower case normalization
 def _fold(text: str) -> str:
     return text.casefold().replace("\u0307", "").replace("ı", "i")
