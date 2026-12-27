@@ -134,3 +134,70 @@ def test_storage_error_does_not_show_the_file_path(client: TestClient, state: Pa
 
     assert response.status_code == 500
     assert response.json() == {"detail": "The data could not be read or saved."}
+
+
+
+def test_owner_login_succeeds_and_refuses_wrong_credentials(client: TestClient) -> None:  # CO7
+    ok = client.post("/owners/login", json={"restaurant_id": "R01", "pin": "1111"})
+    assert ok.status_code == 200
+    assert ok.json() == {"restaurant_id": "R01"}
+
+    wrong_pin = client.post("/owners/login", json={"restaurant_id": "R01", "pin": "0000"})
+    assert wrong_pin.status_code == 400
+
+    unknown = client.post("/owners/login", json={"restaurant_id": "R99", "pin": "1111"})
+    assert unknown.status_code == 400
+
+
+
+def test_add_menu_item_returns_201_and_appears_on_menu(client: TestClient) -> None:  # CO8, BR-18
+    response = client.post(
+        "/restaurants/R01/menu",
+        json={"name": "Baklava", "category": "Dessert", "price": "210.00"},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "id": "R01-08",
+        "name": "Baklava",
+        "category": "Dessert",
+        "price": "210.00",
+        "available": True,
+    }
+    menu_ids = [item["id"] for item in client.get("/restaurants/R01/menu").json()]
+    assert "R01-08" in menu_ids
+
+
+
+def test_add_menu_item_refuses_bad_price_and_unknown_restaurant(client: TestClient) -> None:  # BR-1
+    bad_price = client.post(
+        "/restaurants/R01/menu",
+        json={"name": "Free", "category": "Main", "price": "0"},
+    )
+    assert bad_price.status_code == 400
+
+    unknown = client.post(
+        "/restaurants/R99/menu",
+        json={"name": "Baklava", "category": "Dessert", "price": "210.00"},
+    )
+    assert unknown.status_code == 404
+
+
+
+def test_patch_menu_item_updates_price_and_availability(client: TestClient) -> None:  # CO9, CO10, BR-17
+    price_res = client.patch("/restaurants/R01/menu/R01-01", json={"price": "165.50"})
+    assert price_res.status_code == 200
+    assert price_res.json()["price"] == "165.50"
+    assert price_res.json()["available"] is True
+
+    avail_res = client.patch("/restaurants/R01/menu/R01-01", json={"available": False})
+    assert avail_res.status_code == 200
+    assert avail_res.json()["price"] == "165.50"
+    assert avail_res.json()["available"] is False
+
+
+
+def test_patch_menu_item_refuses_bad_price_and_unknown_item(client: TestClient) -> None:  # BR-1
+    assert client.patch("/restaurants/R01/menu/R01-01", json={"price": "-10"}).status_code == 400
+    assert client.patch("/restaurants/R01/menu/R01-99", json={"available": False}).status_code == 404
+    assert client.patch("/restaurants/R99/menu/R01-01", json={"available": False}).status_code == 404

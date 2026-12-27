@@ -1,4 +1,5 @@
 from controllers.customer_controller import CustomerController
+from controllers.owner_controller import OwnerController
 from errors import NotLoggedInError, ServiceError
 from session import Role, Session
 
@@ -15,6 +16,11 @@ CART = [
     ("cart remove <itemId>", "Remove an item from the cart"),
     ("cart clear", "Empty the cart"),
 ]
+OWNER_LOGIN = ("owner-login <restaurantId> <pin>", "Login as a restaurant owner")
+ADD_MENU_ITEM = ("add-item-to-menu <name> <category> <price>", "Add an item to your menu")
+CHANGE_PRICE = ("change-price <itemId> <price>", "Change the price of an item")
+SET_AVAILABILITY = ("set-availability <itemId> <on|off>", "Mark an item available or unavailable")
+
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -22,11 +28,12 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
     None: [
         ("register", "Register a new customer interactively"),
         ("login", "Login as a customer with an existing email"),
+        OWNER_LOGIN,
         *RESTAURANTS,
         MENU,
     ],
     Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, LOGOUT],
-    Role.OWNER: [MENU, LOGOUT],
+    Role.OWNER: [MENU, ADD_MENU_ITEM, CHANGE_PRICE, SET_AVAILABILITY, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
 EVERY_SCREEN = [
@@ -37,9 +44,10 @@ EVERY_SCREEN = [
 
 
 class CommandLoop:
-    def __init__(self, session: Session, customer: CustomerController) -> None:
+    def __init__(self, session: Session, customer: CustomerController, owner: OwnerController) -> None:
         self._session = session
         self._customer = customer
+        self._owner = owner
 
     def run(self) -> None:
         print("Welcome to FoodFlow! Type 'help' for available commands.")
@@ -78,6 +86,26 @@ class CommandLoop:
                         print(f"Usage: {ADD[0]}")
                 case "cart":
                     self._cart(args)
+                case "owner-login":
+                    if len(args) == 2:
+                        self._owner.log_in(args[0], args[1])
+                    else:
+                        print(f"Usage: {OWNER_LOGIN[0]}")
+                case "add-item-to-menu":
+                    if len(args) >= 3:
+                        self._owner.add_menu_item(" ".join(args[:-2]), args[-2], args[-1])
+                    else:
+                        print(f"Usage: {ADD_MENU_ITEM[0]}")
+                case "change-price":
+                    if len(args) == 2:
+                        self._owner.change_price(args[0], args[1])
+                    else:
+                        print(f"Usage: {CHANGE_PRICE[0]}")
+                case "set-availability":
+                    if len(args) == 2:
+                        self._owner.set_available(args[0], args[1])
+                    else:
+                        print(f"Usage: {SET_AVAILABILITY[0]}")
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")
