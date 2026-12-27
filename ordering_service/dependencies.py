@@ -7,11 +7,15 @@ from domain.clock import Clock
 from domain.district_map import DistrictMap
 from domain.repositories.customer_repository import CustomerRepository
 from domain.repositories.district_repository import DistrictRepository
+from domain.repositories.order_repository import OrderRepository
 from domain.services.impl.customer_service_impl import CustomerServiceImpl
+from domain.services.impl.order_service_impl import OrderServiceImpl
 from domain.services.interfaces.customer_service import CustomerService
+from domain.services.interfaces.order_service import OrderService
 from infrastructure.clients.http_catalog_client import HttpCatalogClient
 from infrastructure.dal.json_customer_repository import JsonCustomerRepository
 from infrastructure.dal.json_district_repository import JsonDistrictRepository
+from infrastructure.dal.json_order_repository import JsonOrderRepository
 from infrastructure.system_clock import SystemClock
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -22,9 +26,11 @@ CATALOG_TIMEOUT_SECONDS = 1.5
 _district_repository_instance: DistrictRepository | None = None
 _district_map_instance: DistrictMap | None = None
 _customer_repository_instance: CustomerRepository | None = None
+_order_repository_instance: OrderRepository | None = None
 _catalog_client_instance: CatalogClient | None = None
 _clock_instance: Clock | None = None
 _customer_service_instance: CustomerService | None = None
+_order_service_instance: OrderService | None = None
 
 
 def get_district_repository() -> DistrictRepository:
@@ -46,6 +52,13 @@ def get_customer_repository() -> CustomerRepository:
     if _customer_repository_instance is None:
         _customer_repository_instance = JsonCustomerRepository(DATA_DIR / "state" / "customers.json")
     return _customer_repository_instance
+
+
+def get_order_repository() -> OrderRepository:
+    global _order_repository_instance
+    if _order_repository_instance is None:
+        _order_repository_instance = JsonOrderRepository(DATA_DIR / "state" / "orders.json")
+    return _order_repository_instance
 
 
 def get_catalog_client() -> CatalogClient:
@@ -74,3 +87,16 @@ def get_customer_service() -> CustomerService:
             clock=get_clock(),
         )
     return _customer_service_instance
+
+
+def get_order_service() -> OrderService:
+    global _order_service_instance
+    if _order_service_instance is None:
+        _order_service_instance = OrderServiceImpl(
+            customers=get_customer_repository(),
+            orders=get_order_repository(),
+            catalog=get_catalog_client(),
+            districts=get_district_map(),
+            clock=get_clock(),
+        )
+    return _order_service_instance
