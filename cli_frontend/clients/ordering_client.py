@@ -30,5 +30,8 @@ class OrderingClient(ServiceClient):
     def clear_cart(self, email: str) -> dict[str, Any]:
         return self._request("DELETE", f"/customers/{quote(email, safe='')}/cart")
 
+    def place_order(self, email: str) -> dict[str, Any]:
+        return self._request("POST", f"/customers/{quote(email, safe='')}/orders")
+
     def _item_path(self, email: str, item_id: str) -> str:
         return f"/customers/{quote(email, safe='')}/cart/items/{quote(item_id, safe='')}"

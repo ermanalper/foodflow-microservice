@@ -1,6 +1,8 @@
+from datetime import datetime
 from decimal import Decimal
 
 from domain.address import Address
+from domain.courier_info import CourierInfo
 from domain.money import Money
 from domain.order_line import OrderLine
 from domain.order_status import OrderStatus
@@ -9,6 +11,7 @@ from domain.restaurant_info import RestaurantInfo
 
 
 class Order:
+    # the parameters after payment_method are for restoring a saved order
     def __init__(
         self,
         order_number: int,
@@ -18,7 +21,14 @@ class Order:
         lines: list[OrderLine],
         delivery_fee: Money,
         payment_method: PaymentMethod,
+        status: OrderStatus = OrderStatus.PLACED,
+        accepted_at: datetime | None = None,
+        prep_minutes: int | None = None,
+        rejection_reason: str | None = None,
+        courier: CourierInfo | None = None,
     ) -> None:
+        if not lines:
+            raise ValueError("An order has at least one line")
         self._order_number = order_number
         self._customer_email = customer_email
         self._delivery_address = delivery_address
@@ -28,7 +38,11 @@ class Order:
         self._lines = list(lines)
         self._delivery_fee = delivery_fee
         self._payment_method = payment_method
-        self._status = OrderStatus.PLACED
+        self._status = status
+        self._accepted_at = accepted_at
+        self._prep_minutes = prep_minutes
+        self._rejection_reason = rejection_reason
+        self._courier = courier
 
     @property
     def order_number(self) -> int:
@@ -69,6 +83,22 @@ class Order:
     @property
     def status(self) -> OrderStatus:
         return self._status
+
+    @property
+    def accepted_at(self) -> datetime | None:
+        return self._accepted_at
+
+    @property
+    def prep_minutes(self) -> int | None:
+        return self._prep_minutes
+
+    @property
+    def rejection_reason(self) -> str | None:
+        return self._rejection_reason
+
+    @property
+    def courier(self) -> CourierInfo | None:
+        return self._courier
 
     def subtotal(self) -> Money:
         return sum((line.line_total() for line in self._lines), Money(Decimal(0)))

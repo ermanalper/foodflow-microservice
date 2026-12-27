@@ -1,5 +1,6 @@
 from domain.address import Address
 from domain.cart import Cart
+from domain.cash_payment import CashPayment
 from domain.district_map import DistrictMap
 from domain.errors import InvalidEmailError
 from domain.menu_item_info import MenuItemInfo
@@ -37,6 +38,7 @@ class Customer:
     def cart(self) -> Cart:
         return self._cart
 
+    # GRASP Creator: the customer has the cart and the address that an order needs
     def place_order(
         self,
         order_number: int,
@@ -44,4 +46,15 @@ class Customer:
         menu: dict[str, MenuItemInfo],
         districts: DistrictMap,
     ) -> Order:
-        raise NotImplementedError #TODO
+        self._cart.check_can_order(restaurant, menu)
+        order = Order(
+            order_number=order_number,
+            customer_email=self._email,
+            delivery_address=self._address,
+            restaurant=restaurant,
+            lines=self._cart.price_lines(menu),
+            delivery_fee=districts.delivery_fee(restaurant.district, self._address.district),
+            payment_method=CashPayment(),
+        )
+        self._cart.clear()  # BR-7: only after the order exists, so a refusal keeps the cart
+        return order

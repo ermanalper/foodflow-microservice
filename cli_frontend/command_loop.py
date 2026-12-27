@@ -15,6 +15,7 @@ CART = [
     ("cart remove <itemId>", "Remove an item from the cart"),
     ("cart clear", "Empty the cart"),
 ]
+ORDER = ("order", "Place the order, cash on delivery")
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -25,7 +26,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         *RESTAURANTS,
         MENU,
     ],
-    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, LOGOUT],
+    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, ORDER, LOGOUT],
     Role.OWNER: [MENU, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
@@ -78,6 +79,11 @@ class CommandLoop:
                         print(f"Usage: {ADD[0]}")
                 case "cart":
                     self._cart(args)
+                case "order":
+                    if args:
+                        print(f"Usage: {ORDER[0]}")
+                    else:
+                        self._customer.place_order()
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")

@@ -2,6 +2,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
+from domain.order_line import OrderLine
+
 
 class AddCartItemRequest(BaseModel):
     restaurant_id: str = Field(min_length=1)  # an empty id would be another URL of the catalog
@@ -19,6 +21,16 @@ class LineResponse(BaseModel):
     price: Decimal
     quantity: int
     line_total: Decimal
+
+    @classmethod
+    def of(cls, line: OrderLine) -> "LineResponse":
+        return cls(
+            item_id=line.item_id,
+            name=line.name,
+            price=line.price.amount,
+            quantity=line.quantity,
+            line_total=line.line_total().amount,
+        )
 
 
 class CartResponse(BaseModel):

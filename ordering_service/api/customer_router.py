@@ -77,16 +77,7 @@ def _to_response(customer: Customer) -> CustomerResponse:
 def _to_cart_response(cart: CartSummary) -> CartResponse:
     return CartResponse(
         restaurant_name=None if cart.restaurant is None else cart.restaurant.name,
-        lines=[
-            LineResponse(
-                item_id=line.item_id,
-                name=line.name,
-                price=line.price.amount,
-                quantity=line.quantity,
-                line_total=line.line_total().amount,
-            )
-            for line in cart.lines
-        ],
+        lines=[LineResponse.of(line) for line in cart.lines],
         subtotal=cart.subtotal().amount,
         delivery_fee=cart.delivery_fee.amount,
         total=cart.total().amount,
