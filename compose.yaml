@@ -1,0 +1,20 @@
+# The three services. The console client is not here: it runs in your own terminal.
+# data/state is mounted, so the data survives a removed container (BR-18).
+services:
+  catalog:
+    build: { context: ./catalog_service, dockerfile: ../Dockerfile }
+    ports: ["127.0.0.1:8001:8001"]
+    environment: ["PORT=8001", "TZ=Europe/Istanbul", "FOODFLOW_TIME"]
+    volumes: ["./catalog_service/data/state:/app/data/state"]
+
+  ordering:
+    build: { context: ./ordering_service, dockerfile: ../Dockerfile }
+    ports: ["127.0.0.1:8002:8002"]
+    environment: ["PORT=8002", "TZ=Europe/Istanbul", "FOODFLOW_TIME"]
+    volumes: ["./ordering_service/data/state:/app/data/state"]
+
+  delivery:
+    build: { context: ./delivery_service, dockerfile: ../Dockerfile }
+    ports: ["127.0.0.1:8003:8003"]
+    environment: ["PORT=8003", "TZ=Europe/Istanbul", "FOODFLOW_TIME"]
+    volumes: ["./delivery_service/data/state:/app/data/state"]
