@@ -7,6 +7,7 @@ RESTAURANTS = [
     ("restaurants [--cuisine <c>] [--district <d>]", "List or filter restaurants"),
     ("restaurants -i", "Filter restaurants interactively"),
 ]
+MENU = ("menu <restaurantId>", "Show the menu of a restaurant")
 
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
@@ -15,9 +16,10 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         ("register", "Register a new customer interactively"),
         ("login", "Login as a customer with an existing email"),
         *RESTAURANTS,
+        MENU,
     ],
-    Role.CUSTOMER: [*RESTAURANTS, LOGOUT],
-    Role.OWNER: [LOGOUT],
+    Role.CUSTOMER: [*RESTAURANTS, MENU, LOGOUT],
+    Role.OWNER: [MENU, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
 EVERY_SCREEN = [
@@ -57,6 +59,11 @@ class CommandLoop:
                     self._customer.log_in()
                 case "restaurants":
                     self._list_restaurants(args)
+                case "menu":
+                    if len(args) == 1:
+                        self._customer.show_menu(args[0])
+                    else:
+                        print(f"Usage: {MENU[0]}")
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")
