@@ -3,7 +3,7 @@ import pytest
 from domain.address import Address
 from domain.customer import Customer
 from domain.district_map import DistrictMap
-from domain.errors import CustomerExistsError, InvalidEmailError, UnknownDistrictError
+from domain.errors import CustomerExistsError, CustomerNotFoundError, InvalidEmailError, UnknownDistrictError
 from domain.repositories.customer_repository import CustomerRepository
 from domain.services.impl.customer_service_impl import CustomerServiceImpl
 from domain.services.interfaces.customer_service import CustomerService
@@ -50,6 +50,17 @@ def test_registered_email_is_refused_and_the_first_customer_stays(  # BR-8
     with pytest.raises(CustomerExistsError):
         service.register(EMAIL, "Fatma", "Demir", ADDRESS)
     assert customers.get(EMAIL) is first
+
+
+def test_get_customer_returns_the_registered_customer(service: CustomerService) -> None:
+    customer = service.register(EMAIL, "Ayşe", "Yılmaz", ADDRESS)
+
+    assert service.get_customer(EMAIL) is customer
+
+
+def test_unknown_email_is_not_found(service: CustomerService) -> None:
+    with pytest.raises(CustomerNotFoundError):
+        service.get_customer(EMAIL)
 
 
 def test_unknown_district_is_refused(service: CustomerService, customers: CustomerRepository) -> None:

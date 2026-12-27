@@ -19,6 +19,11 @@ def register(
     return _to_response(service.register(request.email, request.name, request.surname, address))
 
 
+@router.get("/{email}")
+def get_customer(email: str, service: CustomerService = Depends(get_customer_service)) -> CustomerResponse:
+    return _to_response(service.get_customer(email))
+
+
 def _to_response(customer: Customer) -> CustomerResponse:
     return CustomerResponse(
         email=customer.email,

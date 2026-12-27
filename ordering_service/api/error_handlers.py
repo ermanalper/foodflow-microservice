@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from domain.errors import (
+    CustomerNotFoundError,
     DomainError,
     InvalidEmailError,
     InvalidQuantityError,
@@ -23,6 +24,7 @@ STATUS_CODES: dict[type[DomainError], int] = {
     UnknownDistrictError: 400,
     MissingAddressError: 400,
     InvalidQuantityError: 400,
+    CustomerNotFoundError: 404,
     MenuItemNotFoundError: 404,
     ItemNotInCartError: 404,
 }

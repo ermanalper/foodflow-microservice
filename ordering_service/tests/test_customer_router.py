@@ -9,6 +9,7 @@ from domain.address import Address
 from domain.customer import Customer
 from domain.errors import (
     CustomerExistsError,
+    CustomerNotFoundError,
     DomainError,
     InvalidEmailError,
     MenuItemNotFoundError,
@@ -37,6 +38,11 @@ class FakeCustomerService(CustomerService):
             raise self.error
         return Customer(email, name, surname, address)
 
+    def get_customer(self, email: str) -> Customer:
+        if self.error is not None:
+            raise self.error
+        return Customer(email, "Ayşe", "Yılmaz", Address("Kadıköy", "Moda Cad. 1"))
+
 
 @pytest.fixture
 def service() -> FakeCustomerService:
@@ -57,6 +63,22 @@ def test_register(client: TestClient) -> None:
 
     assert response.status_code == 201
     assert response.json() == BODY
+
+
+def test_get_customer(client: TestClient) -> None:
+    response = client.get("/customers/ayse@example.com")
+
+    assert response.status_code == 200
+    assert response.json() == BODY
+
+
+def test_unknown_customer_is_404(client: TestClient, service: FakeCustomerService) -> None:
+    service.error = CustomerNotFoundError("not found")
+
+    response = client.get("/customers/ayse@example.com")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "not found"}
 
 
 @pytest.mark.parametrize(
