@@ -17,9 +17,12 @@ class RestaurantServiceImpl(RestaurantService):
         restaurants = self._restaurants.get_all()
         return [r for r in restaurants if r.matches(cuisine, district)]
 
-    # no time given means now
-    def is_open(self, restaurant_id: str, at: datetime | None) -> bool:
+    def get_restaurant(self, restaurant_id: str) -> Restaurant:
         restaurant = self._restaurants.get(restaurant_id)
         if restaurant is None:
             raise RestaurantNotFoundError(f"There is no restaurant {restaurant_id}.")
-        return restaurant.is_open_at(self._clock.now() if at is None else at)
+        return restaurant
+
+    # no time given means now
+    def is_open(self, restaurant_id: str, at: datetime | None) -> bool:
+        return self.get_restaurant(restaurant_id).is_open_at(self._clock.now() if at is None else at)

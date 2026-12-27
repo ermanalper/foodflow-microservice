@@ -46,10 +46,23 @@ class FakeCatalogClient(CatalogClient):
             }
             for is_open in (True, False)
         ]
+        self.menus: dict[str, list[dict[str, Any]]] = {
+            "R01": [
+                {"id": "R01-01", "name": "Lahmacun", "category": "Main", "price": "140.0", "available": True},
+                {"id": "R01-05", "name": "Ayran", "category": "Drink", "price": "40.0", "available": False},
+                {"id": "R01-08", "name": "Pide", "category": "Main", "price": "199.99", "available": True},
+            ],
+            "R02": [],
+        }
 
     def list_restaurants(self, cuisine: str | None, district: str | None) -> list[dict[str, Any]]:
         self.filters.append((cuisine, district))
         return self.restaurants
+
+    def get_menu(self, restaurant_id: str) -> list[dict[str, Any]]:
+        if restaurant_id not in self.menus:
+            raise ServiceError("There is no such restaurant.")
+        return self.menus[restaurant_id]
 
 
 @pytest.fixture
@@ -106,16 +119,16 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
 @pytest.mark.parametrize(
     ("role", "commands"),
     [
-        (None, {"register", "login", "restaurants"}),
-        (Role.CUSTOMER, {"restaurants", "logout"}),
-        (Role.OWNER, {"logout"}),
+        (None, {"register", "login", "restaurants", "menu"}),
+        (Role.CUSTOMER, {"restaurants", "menu", "logout"}),
+        (Role.OWNER, {"menu", "logout"}),
         (Role.COURIER, {"logout"}),
     ],
 )
 def test_each_role_has_only_its_own_commands(
     run: Run, session: Session, role: Role | None, commands: set[str]
 ) -> None:
-    for command in ("register", "login", "restaurants", "logout", "whoami", "help"):
+    for command in ("register", "login", "restaurants", "menu", "logout", "whoami", "help"):
         session.log_out()
         if role is not None:
             session.log_in(role, "id")
@@ -161,6 +174,33 @@ def test_wrong_restaurant_arguments_show_the_usage(run: Run, catalog: FakeCatalo
 def test_no_matching_restaurant(run: Run, catalog: FakeCatalogClient) -> None:
     catalog.restaurants = []
     assert "No restaurant matches" in run("restaurants --cuisine Klingon")
+
+
+def test_menu_is_grouped_by_category(run: Run) -> None:  # UC4, BR-17
+    lines = [line.split() for line in run("menu R01").splitlines()]
+
+    start = lines.index(["[Main]"])
+    assert lines[start : start + 6] == [
+        ["[Main]"],
+        ["R01-01", "Lahmacun", "140.00", "TRY"],
+        ["R01-08", "Pide", "199.99", "TRY"],
+        [],
+        ["[Drink]"],
+        ["R01-05", "Ayran", "40.00", "TRY", "UNAVAILABLE"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("menu", "Usage: menu <restaurantId>"),
+        ("menu R01 R02", "Usage: menu <restaurantId>"),
+        ("menu R99", "There is no such restaurant."),
+        ("menu R02", "This menu is empty."),
+    ],
+)
+def test_menu_that_cannot_be_shown(run: Run, line: str, message: str) -> None:
+    assert message in run(line)
 
 
 def test_commands_ignore_case_and_empty_lines(run: Run) -> None:

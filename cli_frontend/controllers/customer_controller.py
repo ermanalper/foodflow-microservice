@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Any
 
 from clients.catalog_client import CatalogClient
 from clients.ordering_client import OrderingClient
@@ -44,3 +45,15 @@ class CustomerController:
                 f"{r['id']:<4} {r['name']:<20} {r['cuisine']:<12} {r['district']:<12} "
                 f"min. {Decimal(r['min_basket']):>7.2f} TRY  {'OPEN' if r['is_open'] else 'CLOSED'}"
             )
+
+    def show_menu(self, restaurant_id: str) -> None:
+        by_category: dict[str, list[dict[str, Any]]] = {}
+        for item in self._catalog.get_menu(restaurant_id):
+            by_category.setdefault(item["category"], []).append(item)
+        if not by_category:
+            print("This menu is empty.")
+        for category, items in by_category.items():
+            print(f"\n[{category}]")
+            for item in items:
+                unavailable = "" if item["available"] else "  UNAVAILABLE"
+                print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TRY{unavailable}")
