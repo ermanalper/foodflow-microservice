@@ -54,3 +54,6 @@ class BelowMinimumBasketError(DomainError):
 
 class PersistenceError(DomainError):
     pass
+
+class CustomerNotFoundError(DomainError):
+    pass

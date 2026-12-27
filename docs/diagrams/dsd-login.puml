@@ -31,9 +31,12 @@ end box
 
 note over A : Customer, Restaurant\nowner or Courier
 == Existing customer ==
-A -> C : log_in(email)
+A -> C : log_in()
+C -> A : asks for the email
+A --> C : email
 C -> OR : GET /customers/{email}
 OR -> OS : get_customer(email) : Customer
+note right of OS : finds the customer in its repository;\nunknown email -> CustomerNotFoundError
 OS --> OR : customer, or CustomerNotFoundError
 OR --> C : 200 CustomerResponse, or 404
 C -> U : log_in(CUSTOMER, email)

@@ -5,7 +5,7 @@ Diagram: `diagrams/use-cases.puml`.
 
 This document describes the use cases of FoodFlow. Iteration 3 adds no new use case; it changes which part of the system does the work. The brief use cases cover features F1–F16. F13 (automatic assignment) and F15 (distance-based fee) are steps the system performs inside UC9 and UC6, not use cases of their own. F17 (persistence) and F18 (logging) apply to every use case. Place Order, Process Order and Deliver Order are documented in fully dressed format; Manage Cart is kept in fully dressed format from Iteration 1.
 
-Actors: **Customer** (identified by email), **Restaurant owner** (identified by restaurant id and PIN) and **Courier** (identified by courier id and PIN). One console client serves all three; a command switches the current user.
+Actors: **Customer** (identified by email), **Restaurant owner** (identified by restaurant id and PIN) and **Courier** (identified by courier id and PIN). One console client serves all three; to switch the user, log out and log in again (`design/cli.md`).
 
 ## Services behind the use cases
 
@@ -473,5 +473,6 @@ Multiple times during a Customer's shopping session.
 | Iteration | Change | Why |
 |---|---|---|
 | 3 | Added the table of services and the extensions for a service that does not answer (UC5 *f, UC6 2e, UC9 6b, UC12 2a/5a/8a and 9b). | One operation can now need two services. |
+| 3 | The commands of the console client are in `design/cli.md`. | Each role has its own commands. |
 | 3 | The cart is saved with the customer. | Ordering keeps no session in memory between requests. |
 | 3 | Data files, `--time` and "the program" were replaced by the service that is responsible. | There is no single program any more. |

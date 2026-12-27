@@ -2,7 +2,7 @@
 
 FoodFlow is three FastAPI services and a console client. Each service runs as its own process and owns its data. A service never reads the data of another service; it asks that service over HTTP.
 
-Diagrams: `../diagrams/component-diagram.puml` (services and calls), `../diagrams/package-diagram.puml` (tiers), `../diagrams/dcd-*.puml` (classes), `../diagrams/dsd-*.puml` (sequences). All endpoints are in `api.md`.
+Diagrams: `../diagrams/component-diagram.puml` (services and calls), `../diagrams/package-diagram.puml` (tiers), `../diagrams/dcd-*.puml` (classes), `../diagrams/dsd-*.puml` (sequences). All endpoints are in `api.md`, all console commands in `cli.md`.
 
 ## Services
 

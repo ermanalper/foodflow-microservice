@@ -1,0 +1,54 @@
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from clients.ordering_client import OrderingClient
+from errors import ServiceError
+
+CUSTOMER = {"email": "ayse@example.com", "name": "Ayşe", "surname": "Yılmaz", "district": "Kadıköy", "street": "Moda 1"}
+
+
+def client_with(answer: Callable[[httpx.Request], httpx.Response]) -> OrderingClient:
+    client = OrderingClient("http://ordering", 1.0)
+    client._http = httpx.Client(base_url="http://ordering", transport=httpx.MockTransport(answer))
+    return client
+
+
+def test_register_posts_the_customer() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert (request.method, request.url.path) == ("POST", "/customers")
+        return httpx.Response(201, json=json.loads(request.content))
+
+    assert client_with(answer).register(CUSTOMER) == CUSTOMER
+
+
+def test_email_is_escaped_in_the_path() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.raw_path == b"/customers/a%3Fb%2Fc%40example.com"
+        return httpx.Response(200, json=CUSTOMER)
+
+    assert client_with(answer).get_customer("a?b/c@example.com") == CUSTOMER
+
+
+def test_refusal_becomes_a_service_error_with_its_message() -> None:
+    with pytest.raises(ServiceError) as error:
+        client_with(lambda request: httpx.Response(404, json={"detail": "not found"})).get_customer("a@b")
+    assert error.value.message == "not found"
+
+
+@pytest.mark.parametrize("response", [httpx.Response(500, text="oops"), httpx.Response(200, text="<html>"), httpx.Response(500, json=[])])
+def test_unexpected_answer_becomes_a_service_error(response: httpx.Response) -> None:
+    with pytest.raises(ServiceError, match="unexpected answer"):
+        client_with(lambda request: response).get_customer("a@b")
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
+def test_stopped_service_becomes_a_service_error(failure: httpx.RequestError) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        raise failure
+
+    with pytest.raises(ServiceError, match="not available"):
+        client_with(answer).get_customer("a@b")

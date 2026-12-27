@@ -45,7 +45,7 @@ Out of scope: online payment, promotions, notifications, ratings, authentication
 ## Assumptions and constraints
 1. Everything the users change (customers, orders, menu changes, couriers) is kept: each service saves its own data and nothing is lost when it restarts.
 2. The application is a text-based console program; no graphical interface is needed.
-3. One console client serves all three actors; a command switches the current user. The client needs the three services to be running.
+3. One console client serves all three actors; to switch the user, log out and log in again. The client needs the three services to be running.
 4. The demo can start the services at a chosen date and time (`FOODFLOW_TIME`), so opening hours can be shown at any moment.
 5. Districts and the distances between them are fixed data supplied with the services.
 
