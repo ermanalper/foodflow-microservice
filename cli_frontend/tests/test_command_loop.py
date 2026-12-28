@@ -22,6 +22,7 @@ class FakeOrderingClient(OrderingClient):
         self.customers: dict[str, dict[str, str]] = {}
         self.added: list[tuple[str, str, int]] = []
         self.orders: dict[str, list[dict[str, Any]]] = {}
+        self.order_actions = []
 
     def list_customer_orders(self, email: str) -> list[dict[str, Any]]:
         return self.orders.get(email, [])
@@ -82,6 +83,37 @@ class FakeOrderingClient(OrderingClient):
             "street": "Moda 1",
             "payment_method": "cash on delivery",
         }
+
+    def list_restaurant_orders(self, restaurant_id, status=None):
+        self.order_actions.append(("list", restaurant_id, status))
+        return []
+
+    def accept(self, restaurant_id, order_number, prep_minutes):
+        self.order_actions.append(
+            ("accept", restaurant_id, order_number, prep_minutes)
+        )
+        return {
+            "status": "ACCEPTED",
+            "courier_name": "Ahmet"
+        }
+
+    def reject(self, restaurant_id, order_number, reason):
+        self.order_actions.append(
+            ("reject", restaurant_id, order_number, reason)
+        )
+        return {"status": "REJECTED"}
+
+    def mark_ready(self, restaurant_id, order_number):
+        self.order_actions.append(
+            ("ready", restaurant_id, order_number)
+        )
+        return {"status": "READY"}
+
+    def cancel(self, email, order_number):
+        self.order_actions.append(
+            ("cancel", email, order_number)
+        )
+        return {"status": "CANCELLED"}
 
 
 class FakeCatalogClient(CatalogClient):
@@ -204,8 +236,15 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
     ("role", "commands"),
     [
         (None, {"register", "login", "owner-login", "restaurants", "menu"}),
-        (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "order", "list-orders", "logout"}),
-        (Role.OWNER, {"menu", "add-item-to-menu", "change-price", "set-availability", "logout"}),
+        (Role.CUSTOMER, {
+            "restaurants", "menu", "add", "cart",
+            "order", "list-orders", "cancel", "logout"
+        }),
+        (Role.OWNER, {
+            "menu", "add-item-to-menu", "change-price",
+            "set-availability", "list-orders", "accept",
+            "reject", "mark-ready", "ready", "logout"
+        }),
         (Role.COURIER, {"logout"}),
     ],
 )
@@ -227,6 +266,12 @@ def test_each_role_has_only_its_own_commands(
         "logout",
         "whoami",
         "help",
+        "list-orders",
+        "accept",
+        "reject",
+        "mark-ready",
+        "ready",
+        "cancel",
     ):
         session.log_out()
         if role is not None:
@@ -476,3 +521,68 @@ def test_customer_lists_orders(
     assert "Status: PLACED" in printed
     assert "Total: 338.00 TRY" in printed
     assert expected in printed
+
+def test_owner_lists_new_orders(run, ordering):
+    printed = run("owner-login R01 1111", "list-orders --new")
+
+    assert "No new orders." in printed
+    assert ordering.order_actions == [("list", "R01", "PLACED")]
+
+
+def test_owner_lists_open_orders(run, ordering):
+    printed = run("owner-login R01 1111", "list-orders")
+
+    assert "No open orders." in printed
+    assert ordering.order_actions == [("list", "R01", None)]
+
+
+def test_owner_accepts_order(run, ordering):
+    printed = run("owner-login R01 1111", "accept 1001 25")
+
+    assert "ACCEPTED" in printed
+    assert "Ahmet" in printed
+    assert ordering.order_actions == [
+        ("accept", "R01", 1001, 25)
+    ]
+
+
+def test_owner_rejects_order(run, ordering):
+    printed = run("owner-login R01 1111", "reject 1001 Out of stock")
+
+    assert "REJECTED" in printed
+    assert ordering.order_actions == [
+        ("reject", "R01", 1001, "Out of stock")
+    ]
+
+
+@pytest.mark.parametrize("command", ["mark-ready", "ready"])
+def test_owner_marks_order_ready(run, ordering, command):
+    printed = run("owner-login R01 1111", f"{command} 1001")
+
+    assert "READY" in printed
+    assert ordering.order_actions == [
+        ("ready", "R01", 1001)
+    ]
+
+
+def test_customer_cancels_order(run, ordering):
+    printed = run(*REGISTER, "cancel 1001")
+
+    assert "CANCELLED" in printed
+    assert ordering.order_actions == [
+        ("cancel", EMAIL, 1001)
+    ]
+
+
+def test_customer_cannot_accept_order(run, ordering):
+    printed = run(*REGISTER, "accept 1001 25")
+
+    assert "Unknown command" in printed
+    assert ordering.order_actions == []
+
+
+def test_owner_cannot_cancel_order(run, ordering):
+    printed = run("owner-login R01 1111", "cancel 1001")
+
+    assert "Unknown command" in printed
+    assert ordering.order_actions == []

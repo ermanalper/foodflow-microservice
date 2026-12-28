@@ -23,6 +23,13 @@ SET_AVAILABILITY = ("set-availability <itemId> <on|off>", "Mark an item availabl
 
 ORDER = ("order", "Place the order, cash on delivery")
 LIST_ORDERS = ("list-orders", "Show your orders")
+LIST_OPEN_ORDERS = ("list-orders", "Show open orders")
+LIST_NEW_ORDERS = ("list-orders --new", "Show new orders")
+ACCEPT = ("accept <orderNo> <minutes>", "Accept an order")
+REJECT = ("reject <orderNo> <reason>", "Reject an order")
+MARK_READY = ("mark-ready <orderNo>", "Mark an order ready")
+READY = ("ready <orderNo>", "Mark an order ready")
+CANCEL = ("cancel <orderNo>", "Cancel an order")
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
 SCREENS: dict[Role | None, list[tuple[str, str]]] = {
@@ -34,8 +41,30 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         MENU,
     ],
 
-    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, ORDER, LIST_ORDERS, LOGOUT],
-    Role.OWNER: [MENU, ADD_MENU_ITEM, CHANGE_PRICE, SET_AVAILABILITY, LOGOUT],
+    Role.CUSTOMER: [
+        *RESTAURANTS,
+        MENU,
+        ADD,
+        *CART,
+        ORDER,
+        LIST_ORDERS,
+        CANCEL,
+        LOGOUT
+    ],
+
+    Role.OWNER: [
+        MENU,
+        ADD_MENU_ITEM,
+        CHANGE_PRICE,
+        SET_AVAILABILITY,
+        LIST_OPEN_ORDERS,
+        LIST_NEW_ORDERS,
+        ACCEPT,
+        REJECT,
+        MARK_READY,
+        READY,
+        LOGOUT
+    ],
     Role.COURIER: [LOGOUT],
 }
 EVERY_SCREEN = [
@@ -114,10 +143,43 @@ class CommandLoop:
                     else:
                         self._customer.place_order()
                 case "list-orders":
-                    if args:
-                        print(f"Usage: {LIST_ORDERS[0]}")
+                    if self._session.role == Role.OWNER:
+                        if args == ["--new"]:
+                            self._owner.show_new_orders()
+                        elif not args:
+                            self._owner.show_open_orders()
+                        else:
+                            print("Usage: list-orders [--new]")
                     else:
-                        self._customer.show_orders()
+                        if args:
+                            print(f"Usage: {LIST_ORDERS[0]}")
+                        else:
+                            self._customer.show_orders()
+                case "accept":
+                    if len(args) == 2:
+                        self._owner.accept_order(args[0], args[1])
+                    else:
+                        print(f"Usage: {ACCEPT[0]}")
+
+                case "reject":
+                    if len(args) >= 2:
+                        self._owner.reject_order(
+                            args[0], " ".join(args[1:])
+                        )
+                    else:
+                        print(f"Usage: {REJECT[0]}")
+
+                case "mark-ready" | "ready":
+                    if len(args) == 1:
+                        self._owner.mark_ready(args[0])
+                    else:
+                        print(f"Usage: {MARK_READY[0]}")
+
+                case "cancel":
+                    if len(args) == 1:
+                        self._customer.cancel_order(args[0])
+                    else:
+                        print(f"Usage: {CANCEL[0]}")
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")

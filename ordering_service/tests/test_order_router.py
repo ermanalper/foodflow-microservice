@@ -23,7 +23,15 @@ from domain.order import Order
 from domain.order_line import OrderLine
 from domain.restaurant_info import RestaurantInfo
 from domain.services.interfaces.order_service import OrderService
+from datetime import datetime
 
+from domain.order_status import OrderStatus
+from domain.errors import (
+    OrderNotFoundError,
+    InvalidPrepTimeError,
+    MissingRejectionReasonError,
+    InvalidStatusTransitionError,
+)
 
 class FakeOrderService(OrderService):
     def __init__(self) -> None:
@@ -46,6 +54,37 @@ class FakeOrderService(OrderService):
         if self.error is not None:
             raise self.error
         return self.listed_orders
+    def list_restaurant_orders(self, restaurant_id, status=None):
+        if self.error is not None:
+            raise self.error
+
+        return [
+            order for order in self.listed_orders
+            if order.restaurant_id == restaurant_id
+               and (order.status == status if status is not None
+                    else order.is_open())
+        ]
+
+    def accept(self, restaurant_id, order_number, prep_minutes):
+        order = self.place_order("ayse@example.com")
+        order.accept(prep_minutes, datetime.now())
+        return order
+
+    def reject(self, restaurant_id, order_number, reason):
+        order = self.place_order("ayse@example.com")
+        order.reject(reason)
+        return order
+
+    def mark_ready(self, restaurant_id, order_number):
+        order = self.place_order("ayse@example.com")
+        order.accept(25, datetime.now())
+        order.mark_ready()
+        return order
+
+    def cancel(self, email, order_number):
+        order = self.place_order(email)
+        order.cancel()
+        return order
 
 @pytest.fixture
 def service() -> FakeOrderService:
@@ -136,3 +175,64 @@ def test_list_customer_orders_not_found(
     response = client.get("/customers/unknown@example.com/orders")
 
     assert response.status_code == 404
+
+@pytest.mark.parametrize("action, body, expected", [
+    (
+            "accept",
+            {"restaurant_id": "R01", "prep_minutes": 25},
+            "ACCEPTED"
+    ),
+    (
+            "reject",
+            {"restaurant_id": "R01", "reason": "Out of stock"},
+            "REJECTED"
+    ),
+    (
+            "ready",
+            {"restaurant_id": "R01"},
+            "READY"
+    ),
+    (
+            "cancel",
+            {"email": "ayse@example.com"},
+            "CANCELLED"
+    )
+])
+def test_order_actions(client, action, body, expected):
+    response = client.post(
+        f"/orders/1001/{action}",
+        json=body
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == expected
+
+
+@pytest.mark.parametrize("error, expected", [
+    (OrderNotFoundError("Not found"), 404),
+    (InvalidPrepTimeError("Invalid time"), 400),
+    (MissingRejectionReasonError("Missing reason"), 400),
+    (InvalidStatusTransitionError("Invalid status"), 409),
+    (ServiceUnavailableError("Delivery unavailable"), 503)
+])
+def test_order_action_errors(client, service, error, expected):
+    service.error = error
+
+    response = client.post(
+        "/orders/1001/accept",
+        json={"restaurant_id": "R01", "prep_minutes": 25}
+    )
+
+    assert response.status_code == expected
+
+
+def test_list_new_restaurant_orders(client, service):
+    service.listed_orders = [
+        service.place_order("ayse@example.com")
+    ]
+
+    response = client.get("/restaurants/R01/orders?status=PLACED")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["status"] == "PLACED"

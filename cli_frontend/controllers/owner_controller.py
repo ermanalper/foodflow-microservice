@@ -56,3 +56,94 @@ class OwnerController:
         except InvalidOperation:
             print("Price must be a number, e.g. 180 or 99.90.")
             return None
+
+    def show_new_orders(self) -> None:
+        restaurant_id = self._session.require(Role.OWNER)
+        orders = self._ordering.list_restaurant_orders(
+            restaurant_id, "PLACED"
+        )
+
+        if not orders:
+            print("No new orders.")
+            return
+
+        self._print_orders(orders)
+
+    def show_open_orders(self) -> None:
+        restaurant_id = self._session.require(Role.OWNER)
+        orders = self._ordering.list_restaurant_orders(
+            restaurant_id
+        )
+
+        if not orders:
+            print("No open orders.")
+            return
+
+        self._print_orders(orders)
+
+    def _print_orders(self, orders: list[dict]) -> None:
+        for order in orders:
+            print(f"\nOrder: {order['order_number']}")
+            print(f"Status: {order['status']}")
+            print(f"Deliver to: {order['street']}, {order['district']}")
+
+            for line in order["lines"]:
+                print(f"  {line['quantity']} x {line['name']}")
+
+            print(f"Total: {Decimal(order['total']):.2f} TRY")
+            print(f"Courier: {order['courier_name'] or 'Not assigned'}")
+
+    def accept_order(
+            self, order_number: str, prep_minutes: str
+    ) -> None:
+        restaurant_id = self._session.require(Role.OWNER)
+
+        try:
+            number = int(order_number)
+            minutes = int(prep_minutes)
+        except ValueError:
+            print("Order number and preparation time must be integers.")
+            return
+
+        order = self._ordering.accept(
+            restaurant_id, number, minutes
+        )
+
+        print(f"Order {number}: {order['status']}")
+
+        if order["courier_name"] is None:
+            print("Waiting for a courier.")
+        else:
+            print(f"Courier: {order['courier_name']}")
+
+    def reject_order(
+            self, order_number: str, reason: str
+    ) -> None:
+        restaurant_id = self._session.require(Role.OWNER)
+
+        try:
+            number = int(order_number)
+        except ValueError:
+            print("Order number must be an integer.")
+            return
+
+        order = self._ordering.reject(
+            restaurant_id, number, reason
+        )
+
+        print(f"Order {number}: {order['status']}")
+
+    def mark_ready(self, order_number: str) -> None:
+        restaurant_id = self._session.require(Role.OWNER)
+
+        try:
+            number = int(order_number)
+        except ValueError:
+            print("Order number must be an integer.")
+            return
+
+        order = self._ordering.mark_ready(
+            restaurant_id, number
+        )
+
+        print(f"Order {number}: {order['status']}")

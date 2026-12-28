@@ -107,3 +107,54 @@ def test_list_customer_orders() -> None:
     assert client_with(answer).list_customer_orders("a@b") == [
         {"order_number": 1001}
     ]
+
+@pytest.mark.parametrize("action, args, body", [
+    (
+            "accept",
+            ("R01", 1001, 25),
+            {"restaurant_id": "R01", "prep_minutes": 25}
+    ),
+    (
+            "reject",
+            ("R01", 1001, "Out of stock"),
+            {"restaurant_id": "R01", "reason": "Out of stock"}
+    ),
+    (
+            "mark_ready",
+            ("R01", 1001),
+            {"restaurant_id": "R01"}
+    ),
+    (
+            "cancel",
+            ("ayse@example.com", 1001),
+            {"email": "ayse@example.com"}
+    )
+])
+def test_order_action_requests(action, args, body):
+    def answer(request):
+        endpoint = "ready" if action == "mark_ready" else action
+
+        assert request.method == "POST"
+        assert request.url.path == f"/orders/1001/{endpoint}"
+        assert json.loads(request.content) == body
+
+        return httpx.Response(200, json={"order_number": 1001})
+
+    client = client_with(answer)
+    result = getattr(client, action)(*args)
+
+    assert result["order_number"] == 1001
+
+
+@pytest.mark.parametrize("status", [None, "PLACED"])
+def test_list_restaurant_orders(status):
+    def answer(request):
+        assert request.method == "GET"
+        assert request.url.path == "/restaurants/R01/orders"
+        assert request.url.params.get("status") == status
+
+        return httpx.Response(200, json=[{"order_number": 1001}])
+
+    result = client_with(answer).list_restaurant_orders("R01", status)
+
+    assert result == [{"order_number": 1001}]

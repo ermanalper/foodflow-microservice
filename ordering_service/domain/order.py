@@ -8,7 +8,11 @@ from domain.order_line import OrderLine
 from domain.order_status import OrderStatus
 from domain.payment_method import PaymentMethod
 from domain.restaurant_info import RestaurantInfo
-
+from domain.errors import (
+    InvalidPrepTimeError,
+    MissingRejectionReasonError,
+    InvalidStatusTransitionError,
+)
 
 class Order:
     # the parameters after payment_method are for restoring a saved order
@@ -105,3 +109,66 @@ class Order:
 
     def total(self) -> Money:
         return self.subtotal() + self._delivery_fee
+
+    def accept(self, prep_minutes: int, at: datetime) -> None:
+        if not 5 <= prep_minutes <= 90:
+            raise InvalidPrepTimeError(
+                "Preparation time must be between 5 and 90 minutes."
+            )
+
+        self._change_status(OrderStatus.ACCEPTED)
+        self._prep_minutes = prep_minutes
+        self._accepted_at = at
+
+    def reject(self, reason: str) -> None:
+        if not reason.strip():
+            raise MissingRejectionReasonError(
+                "Rejection reason is required."
+            )
+
+        self._change_status(OrderStatus.REJECTED)
+        self._rejection_reason = reason.strip()
+
+    def mark_ready(self) -> None:
+        self._change_status(OrderStatus.READY)
+
+    def cancel(self) -> None:
+        self._change_status(OrderStatus.CANCELLED)
+
+    def assign_courier(self, courier: CourierInfo) -> None:
+        if self._status not in (
+                OrderStatus.ACCEPTED, OrderStatus.READY
+        ):
+            raise InvalidStatusTransitionError(
+                "A courier cannot be assigned to this order."
+            )
+
+        self._courier = courier
+
+    def is_open(self) -> bool:
+        return self._status in (
+            OrderStatus.PLACED,
+            OrderStatus.ACCEPTED,
+            OrderStatus.READY,
+            OrderStatus.PICKED_UP,
+        )
+
+    def _change_status(self, new_status: OrderStatus) -> None:
+        allowed = {
+            OrderStatus.PLACED: {
+                OrderStatus.ACCEPTED,
+                OrderStatus.REJECTED,
+                OrderStatus.CANCELLED,
+            },
+            OrderStatus.ACCEPTED: {OrderStatus.READY},
+            OrderStatus.READY: {OrderStatus.PICKED_UP},
+            OrderStatus.PICKED_UP: {OrderStatus.DELIVERED},
+        }
+
+        if new_status not in allowed.get(self._status, set()):
+            raise InvalidStatusTransitionError(
+                f"Cannot change order status from "
+                f"{self._status.value} to {new_status.value}."
+            )
+
+        self._status = new_status

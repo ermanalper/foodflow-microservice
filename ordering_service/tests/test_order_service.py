@@ -31,6 +31,10 @@ from domain.services.impl.order_service_impl import OrderServiceImpl
 from domain.services.interfaces.order_service import OrderService
 from infrastructure.dal.json_customer_repository import JsonCustomerRepository
 from infrastructure.dal.json_order_repository import JsonOrderRepository
+from domain.clients.delivery_client import DeliveryClient
+from domain.courier_info import CourierInfo
+from domain.errors import OrderNotFoundError
+
 
 EMAIL = "ayse@example.com"
 NOW = datetime(2026, 11, 20, 21, 30)
@@ -78,8 +82,20 @@ def orders(tmp_path: Path) -> OrderRepository:
 
 
 @pytest.fixture
-def service(customers: CustomerRepository, orders: OrderRepository, catalog: FakeCatalogClient) -> OrderService:
-    return OrderServiceImpl(customers, orders, catalog, DISTRICTS, FixedClock())
+def delivery() -> FakeDeliveryClient:
+    return FakeDeliveryClient()
+
+
+@pytest.fixture
+def service(customers, orders, catalog, delivery) -> OrderService:
+    return OrderServiceImpl(
+        customers,
+        orders,
+        catalog,
+        delivery,
+        DISTRICTS,
+        FixedClock()
+    )
 
 
 def save_customer(customers: CustomerRepository, quantity: int) -> None:
@@ -174,7 +190,7 @@ def test_cart_is_kept_if_the_order_cannot_be_saved(
     broken = FullDiskOrderRepository(tmp_path / "orders.json")
 
     with pytest.raises(PersistenceError):
-        OrderServiceImpl(customers, broken, catalog, DISTRICTS, FixedClock()).place_order(EMAIL)
+        OrderServiceImpl(customers, broken, catalog, FakeDeliveryClient(), DISTRICTS, FixedClock()).place_order(EMAIL)
     assert quantity_in_cart(customers) == 2
 
 def test_list_customer_orders(
@@ -202,3 +218,121 @@ def test_list_orders_for_unknown_customer(
 ) -> None:
     with pytest.raises(CustomerNotFoundError):
         service.list_customer_orders(EMAIL)
+
+
+class FakeDeliveryClient(DeliveryClient):
+    def __init__(self):
+        self.answers = True
+        self.courier = CourierInfo("C01", "Ahmet")
+        self.requested_orders = []
+
+    def request_courier(self, order: Order) -> CourierInfo | None:
+        self.requested_orders.append(order.order_number)
+
+        if not self.answers:
+            raise ServiceUnavailableError("Delivery service unavailable")
+
+        return self.courier
+
+def test_accept_with_courier(service, customers, orders, delivery):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    service.accept("R01", order.order_number, 25)
+
+    saved = orders.get(order.order_number)
+
+    assert saved.status is OrderStatus.ACCEPTED
+    assert saved.courier == delivery.courier
+    assert saved.prep_minutes == 25
+    assert delivery.requested_orders == [order.order_number]
+
+
+def test_accept_without_courier(service, customers, orders, delivery):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+    delivery.courier = None
+
+    service.accept("R01", order.order_number, 25)
+
+    saved = orders.get(order.order_number)
+
+    assert saved.status is OrderStatus.ACCEPTED
+    assert saved.courier is None
+
+
+def test_delivery_failure_keeps_order_placed(
+        service, customers, orders, delivery
+):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+    delivery.answers = False
+
+    with pytest.raises(ServiceUnavailableError):
+        service.accept("R01", order.order_number, 25)
+
+    saved = orders.get(order.order_number)
+
+    assert saved.status is OrderStatus.PLACED
+    assert saved.courier is None
+    assert saved.prep_minutes is None
+
+
+def test_another_owner_cannot_accept(service, customers, delivery):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    with pytest.raises(OrderNotFoundError):
+        service.accept("R99", order.order_number, 25)
+
+    assert delivery.requested_orders == []
+
+
+def test_reject_order_is_saved(service, customers, orders):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    service.reject("R01", order.order_number, "Out of stock")
+
+    assert orders.get(order.order_number).status is OrderStatus.REJECTED
+
+
+def test_ready_order_is_saved(service, customers, orders):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    service.accept("R01", order.order_number, 20)
+    service.mark_ready("R01", order.order_number)
+
+    assert orders.get(order.order_number).status is OrderStatus.READY
+
+
+def test_customer_can_cancel(service, customers, orders):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    service.cancel(EMAIL, order.order_number)
+
+    assert orders.get(order.order_number).status is OrderStatus.CANCELLED
+
+
+def test_another_customer_cannot_cancel(service, customers):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    with pytest.raises(OrderNotFoundError):
+        service.cancel("other@example.com", order.order_number)
+
+
+def test_list_restaurant_orders(service, customers):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    assert len(service.list_restaurant_orders("R01")) == 1
+    assert len(service.list_restaurant_orders("R01", OrderStatus.PLACED)) == 1
+
+    service.accept("R01", order.order_number, 20)
+
+    assert service.list_restaurant_orders("R01", OrderStatus.PLACED) == []
+    assert len(service.list_restaurant_orders("R01")) == 1
+    assert service.list_restaurant_orders("R99") == []

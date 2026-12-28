@@ -16,6 +16,9 @@ from domain.errors import (
     RestaurantNotFoundError,
     ServiceUnavailableError,
     UnknownDistrictError,
+    OrderNotFoundError,
+    InvalidPrepTimeError,
+    MissingRejectionReasonError,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,6 +34,9 @@ STATUS_CODES: dict[type[DomainError], int] = {
     MenuItemNotFoundError: 404,
     ItemNotInCartError: 404,
     ServiceUnavailableError: 503,
+    OrderNotFoundError: 404,
+    InvalidPrepTimeError: 400,
+    MissingRejectionReasonError: 400,
 }
 
 

@@ -66,3 +66,18 @@ class RestaurantNotFoundError(DomainError):
 
 class ServiceUnavailableError(DomainError):
     pass
+
+class OrderNotFoundError(DomainError):
+    pass
+
+
+class InvalidPrepTimeError(DomainError):
+    pass
+
+
+class MissingRejectionReasonError(DomainError):
+    pass
+
+
+class InvalidStatusTransitionError(DomainError):
+    pass
