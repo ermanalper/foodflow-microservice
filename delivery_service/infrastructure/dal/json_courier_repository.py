@@ -1,13 +1,12 @@
 import json
-from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from domain.courier import Courier
-from domain.delivery_job import DeliveryJob
 from domain.errors import PersistenceError
 from domain.repositories.courier_repository import CourierRepository
+from infrastructure.dal.delivery_job_mapping import job_to_dict, to_job
 
 
 # Reads the state file on every call, so a courier that was changed but not saved is simply lost.
@@ -66,17 +65,7 @@ class JsonCourierRepository(CourierRepository):
             "pin": courier.pin,
             "district": courier.current_district,
             "online": courier.online,
-            "activeJob": None if job is None else self._job_to_dict(job),
-        }
-
-    def _job_to_dict(self, job: DeliveryJob) -> dict[str, Any]:
-        return {
-            "orderNumber": job.order_number,
-            "restaurantName": job.restaurant_name,
-            "restaurantDistrict": job.restaurant_district,
-            "deliveryDistrict": job.delivery_district,
-            "deliveryStreet": job.delivery_street,
-            "requestedAt": job.requested_at.isoformat(),
+            "activeJob": None if job is None else job_to_dict(job),
         }
 
     # The seed file has no "online" and "activeJob": a new courier is offline and free
@@ -91,15 +80,5 @@ class JsonCourierRepository(CourierRepository):
             pin=data["pin"],
             current_district=data["district"],
             online=online,
-            active_job=None if job is None else self._to_job(job),
-        )
-
-    def _to_job(self, data: dict[str, Any]) -> DeliveryJob:
-        return DeliveryJob(
-            order_number=data["orderNumber"],
-            restaurant_name=data["restaurantName"],
-            restaurant_district=data["restaurantDistrict"],
-            delivery_district=data["deliveryDistrict"],
-            delivery_street=data["deliveryStreet"],
-            requested_at=datetime.fromisoformat(data["requestedAt"]),
+            active_job=None if job is None else to_job(job),
         )

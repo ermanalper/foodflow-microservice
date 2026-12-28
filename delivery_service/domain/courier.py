@@ -46,6 +46,9 @@ class Courier:
     def matches_pin(self, pin: str) -> bool:
         return self._pin == pin
 
+    def is_free(self) -> bool:
+        return self._online and self._active_job is None
+
     def go_online(self) -> None:
         self._online = True
 
@@ -55,3 +58,8 @@ class Courier:
                 f"You cannot go offline before you deliver order {self._active_job.order_number}."
             )
         self._online = False
+
+    def assign(self, job: DeliveryJob) -> None:
+        if self._active_job is not None:  # BR-16
+            raise CourierHasActiveJobError(f"Courier {self._id} already has order {self._active_job.order_number}.")
+        self._active_job = job

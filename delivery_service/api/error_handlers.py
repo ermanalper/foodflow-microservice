@@ -9,6 +9,8 @@ from domain.errors import (
     DomainError,
     InvalidCredentialsError,
     PersistenceError,
+    ServiceUnavailableError,
+    UnknownDistrictError,
 )
 
 logger = logging.getLogger(__name__)
@@ -16,7 +18,9 @@ logger = logging.getLogger(__name__)
 # docs/design/api.md, "Errors". Every other DomainError is a broken business rule: 409.
 STATUS_CODES: dict[type[DomainError], int] = {
     InvalidCredentialsError: 400,
+    UnknownDistrictError: 400,
     CourierNotFoundError: 404,
+    ServiceUnavailableError: 503,
 }
 
 

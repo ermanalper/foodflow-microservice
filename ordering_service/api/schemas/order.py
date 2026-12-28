@@ -38,3 +38,8 @@ class MarkReadyRequest(BaseModel):
 
 class CancelOrderRequest(BaseModel):
     email: str
+
+
+class AssignCourierRequest(BaseModel):
+    courier_id: str
+    courier_name: str

@@ -38,3 +38,19 @@ def test_courier_with_a_job_cannot_go_offline() -> None:  # BR-16
     with pytest.raises(CourierHasActiveJobError, match="1001"):
         courier.go_offline()
     assert courier.online
+
+
+def test_only_an_online_courier_without_a_job_is_free() -> None:
+    courier = Courier("C01", "Ahmet Şimşek", "1111", "Kadıköy")
+    assert not courier.is_free()
+    courier.go_online()
+    assert courier.is_free()
+    courier.assign(JOB)
+    assert not courier.is_free()
+
+
+def test_courier_has_at_most_one_job() -> None:  # BR-16
+    courier = Courier("C01", "Ahmet Şimşek", "1111", "Kadıköy", online=True, active_job=JOB)
+
+    with pytest.raises(CourierHasActiveJobError):
+        courier.assign(JOB)

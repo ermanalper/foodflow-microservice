@@ -16,5 +16,5 @@ services:
   delivery:
     build: { context: ./delivery_service, dockerfile: ../Dockerfile }
     ports: ["127.0.0.1:8003:8003"]
-    environment: ["PORT=8003", "TZ=Europe/Istanbul", "FOODFLOW_TIME"]
+    environment: ["PORT=8003", "TZ=Europe/Istanbul", "FOODFLOW_TIME", "ORDERING_URL=http://ordering:8002"]
     volumes: ["./delivery_service/data/state:/app/data/state"]

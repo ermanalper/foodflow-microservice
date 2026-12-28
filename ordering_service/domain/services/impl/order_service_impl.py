@@ -1,5 +1,6 @@
 from domain.clients.catalog_client import CatalogClient
 from domain.clock import Clock
+from domain.courier_info import CourierInfo
 from domain.district_map import DistrictMap
 from domain.errors import CustomerNotFoundError, EmptyCartError
 from domain.order import Order
@@ -123,3 +124,19 @@ class OrderServiceImpl(OrderService):
             return [order for order in orders if order.status == status]
 
         return [order for order in orders if order.is_open()]
+
+    # Called by Delivery when a waiting order gets its courier
+    def assign_courier(
+            self, order_number: int, courier: CourierInfo
+    ) -> Order:
+        order = self._orders.get(order_number)
+
+        if order is None:
+            raise OrderNotFoundError(
+                f"Order {order_number} is not found."
+            )
+
+        order.assign_courier(courier)
+        self._orders.save(order)
+
+        return order

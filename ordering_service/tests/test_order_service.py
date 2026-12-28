@@ -33,7 +33,7 @@ from infrastructure.dal.json_customer_repository import JsonCustomerRepository
 from infrastructure.dal.json_order_repository import JsonOrderRepository
 from domain.clients.delivery_client import DeliveryClient
 from domain.courier_info import CourierInfo
-from domain.errors import OrderNotFoundError
+from domain.errors import InvalidStatusTransitionError, OrderNotFoundError
 
 
 EMAIL = "ayse@example.com"
@@ -337,3 +337,25 @@ def test_list_restaurant_orders(service, customers):
     assert service.list_restaurant_orders("R01", OrderStatus.PLACED) == []
     assert len(service.list_restaurant_orders("R01")) == 1
     assert service.list_restaurant_orders("R99") == []
+
+
+def test_waiting_order_gets_its_courier_later(service, customers, orders, delivery):  # BR-15
+    save_customer(customers, 2)
+    number = service.place_order(EMAIL).order_number
+    delivery.courier = None
+    service.accept("R01", number, 25)
+
+    service.assign_courier(number, CourierInfo("C02", "Elif"))
+
+    assert orders.get(number).courier == CourierInfo("C02", "Elif")
+
+
+def test_courier_is_refused_for_a_placed_or_unknown_order(service, customers, orders):
+    save_customer(customers, 2)
+    number = service.place_order(EMAIL).order_number
+
+    with pytest.raises(InvalidStatusTransitionError):
+        service.assign_courier(number, CourierInfo("C02", "Elif"))
+    with pytest.raises(OrderNotFoundError):
+        service.assign_courier(9999, CourierInfo("C02", "Elif"))
+    assert orders.get(number).courier is None

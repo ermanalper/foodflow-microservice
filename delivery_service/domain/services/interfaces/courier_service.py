@@ -13,3 +13,13 @@ class CourierService(Protocol):
 
     @abstractmethod
     def go_offline(self, courier_id: str) -> Courier: ...
+
+    @abstractmethod
+    def assign(
+        self,
+        order_number: int,
+        restaurant_name: str,
+        restaurant_district: str,
+        delivery_district: str,
+        delivery_street: str,
+    ) -> Courier | None: ...

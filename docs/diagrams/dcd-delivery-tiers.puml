@@ -68,6 +68,7 @@ package domain {
       - dispatcher : CourierDispatcher
       - ordering : OrderingClient
       - clock : Clock
+      - lock : Lock
       + __init__(couriers : CourierRepository, queue : JobQueueRepository, dispatcher : CourierDispatcher, ordering : OrderingClient, clock : Clock) : None
       + login(courier_id : str, pin : str) : Courier
       + go_online(courier_id : str) : Courier
@@ -179,6 +180,8 @@ note right of CourierServiceImpl
   assign_waiting_jobs runs after go_online and deliver.
   A job leaves the queue only after Ordering knows
   its courier.
+  lock: one assignment at a time, so two requests
+  never give two orders to one courier (BR-16).
 end note
 
 ' layout hints only (no meaning)
