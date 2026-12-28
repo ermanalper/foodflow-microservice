@@ -60,6 +60,7 @@ package domain {
     class NotAssignedCourierError
     class OrderStatusError
     class ServiceUnavailableError
+    class UnknownDistrictError
     class PersistenceError
   }
 }
@@ -71,6 +72,7 @@ CourierHasActiveJobError --|> DomainError
 NotAssignedCourierError --|> DomainError
 OrderStatusError --|> DomainError
 ServiceUnavailableError --|> DomainError
+UnknownDistrictError --|> DomainError
 PersistenceError --|> DomainError
 
 note right of Courier

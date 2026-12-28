@@ -1,27 +1,43 @@
 from fastapi import APIRouter, Depends
 
+from api.schemas.assignment import AssignmentRequest, AssignmentResponse
 from api.schemas.courier import CourierLoginRequest, CourierResponse
 from dependencies import get_courier_service
 from domain.courier import Courier
 from domain.services.interfaces.courier_service import CourierService
 
-router = APIRouter(prefix="/couriers", tags=["couriers"])
+router = APIRouter(tags=["couriers"])
 
 
 # No try/except here: api/error_handlers.py catches every DomainError and chooses the status code.
-@router.post("/login")
+@router.post("/couriers/login")
 def login(request: CourierLoginRequest, service: CourierService = Depends(get_courier_service)) -> CourierResponse:
     return _to_response(service.login(request.courier_id, request.pin))
 
 
-@router.post("/{courier_id}/online")
+@router.post("/couriers/{courier_id}/online")
 def go_online(courier_id: str, service: CourierService = Depends(get_courier_service)) -> CourierResponse:
     return _to_response(service.go_online(courier_id))
 
 
-@router.post("/{courier_id}/offline")
+@router.post("/couriers/{courier_id}/offline")
 def go_offline(courier_id: str, service: CourierService = Depends(get_courier_service)) -> CourierResponse:
     return _to_response(service.go_offline(courier_id))
+
+
+# Called only by Ordering, when an owner accepts an order
+@router.post("/assignments")
+def assign(request: AssignmentRequest, service: CourierService = Depends(get_courier_service)) -> AssignmentResponse:
+    courier = service.assign(
+        order_number=request.order_number,
+        restaurant_name=request.restaurant_name,
+        restaurant_district=request.restaurant_district,
+        delivery_district=request.delivery_district,
+        delivery_street=request.delivery_street,
+    )
+    if courier is None:
+        return AssignmentResponse(courier_id=None, courier_name=None)
+    return AssignmentResponse(courier_id=courier.id, courier_name=courier.name)
 
 
 def _to_response(courier: Courier) -> CourierResponse:

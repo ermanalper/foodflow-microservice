@@ -86,6 +86,12 @@ class FakeOrderService(OrderService):
         order.cancel()
         return order
 
+    def assign_courier(self, order_number, courier):
+        order = self.place_order("ayse@example.com")
+        order.accept(25, datetime.now())
+        order.assign_courier(courier)
+        return order
+
 @pytest.fixture
 def service() -> FakeOrderService:
     return FakeOrderService()
@@ -236,3 +242,14 @@ def test_list_new_restaurant_orders(client, service):
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["status"] == "PLACED"
+
+
+def test_delivery_assigns_a_courier(client):
+    response = client.post(
+        "/orders/1001/courier",
+        json={"courier_id": "C01", "courier_name": "Ahmet Şimşek"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["courier_id"] == "C01"
+    assert response.json()["courier_name"] == "Ahmet Şimşek"

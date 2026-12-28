@@ -1,6 +1,7 @@
 from abc import abstractmethod
 from typing import Protocol
 
+from domain.courier_info import CourierInfo
 from domain.order import Order
 from domain.order_status import OrderStatus
 
@@ -36,4 +37,9 @@ class OrderService(Protocol):
     @abstractmethod
     def cancel(
             self, email: str, order_number: int
+    ) -> Order: ...
+
+    @abstractmethod
+    def assign_courier(
+            self, order_number: int, courier: CourierInfo
     ) -> Order: ...

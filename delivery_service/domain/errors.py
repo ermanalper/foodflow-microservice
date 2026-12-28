@@ -16,5 +16,17 @@ class CourierHasActiveJobError(DomainError):
     pass
 
 
+class OrderStatusError(DomainError):
+    pass
+
+
+class UnknownDistrictError(DomainError):
+    pass
+
+
+class ServiceUnavailableError(DomainError):
+    pass
+
+
 class PersistenceError(DomainError):
     pass

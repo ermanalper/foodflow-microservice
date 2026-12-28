@@ -1,0 +1,23 @@
+import httpx
+
+from domain.clients.ordering_client import OrderingClient
+from domain.errors import OrderStatusError, ServiceUnavailableError
+
+
+class HttpOrderingClient(OrderingClient):
+    def __init__(self, base_url: str, timeout: float) -> None:
+        self._http = httpx.Client(base_url=base_url, timeout=timeout)
+
+    def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
+        self._post(f"/orders/{order_number}/courier", {"courier_id": courier_id, "courier_name": courier_name})
+
+    def _post(self, path: str, body: dict[str, str]) -> None:
+        try:
+            response = self._http.post(path, json=body)
+            if response.status_code in (404, 409):  # Ordering answered, but it refuses the change
+                raise OrderStatusError(str(response.json()["detail"]))
+            response.raise_for_status()
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:  # no answer, or not an answer of our API
+            raise ServiceUnavailableError(
+                "The ordering service is not available now. Please try again later."
+            ) from error

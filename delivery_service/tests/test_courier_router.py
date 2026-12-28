@@ -9,15 +9,32 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dependencies import get_courier_service
+from domain.clients.ordering_client import OrderingClient
 from domain.courier import Courier
+from domain.courier_dispatcher import CourierDispatcher
 from domain.delivery_job import DeliveryJob
+from domain.district_map import DistrictMap
 from domain.repositories.courier_repository import CourierRepository
 from domain.services.impl.courier_service_impl import CourierServiceImpl
 from infrastructure.dal.json_courier_repository import JsonCourierRepository
+from infrastructure.dal.json_job_queue_repository import JsonJobQueueRepository
+from infrastructure.system_clock import SystemClock
 from main import app
 
 JOB = DeliveryJob(1001, "Kebapçı Mehmet", "Kadıköy", "Üsküdar", "Çarşı Cad. 5", datetime(2026, 11, 20, 21, 30))
 OFFLINE = {"courier_id": "C01", "online": False, "district": "Kadıköy", "active_order_number": None}
+ASSIGNMENT = {
+    "order_number": 1001,
+    "restaurant_name": "Kebapçı Mehmet",
+    "restaurant_district": "Kadıköy",
+    "delivery_district": "Üsküdar",
+    "delivery_street": "Çarşı Cad. 5",
+}
+
+
+class FakeOrderingClient(OrderingClient):
+    def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
+        pass
 
 
 @pytest.fixture
@@ -30,8 +47,15 @@ def couriers(tmp_path: Path) -> CourierRepository:
 
 # Without "with", TestClient does not run the lifespan, so the real data folder is not touched
 @pytest.fixture
-def client(couriers: CourierRepository) -> Iterator[TestClient]:
-    app.dependency_overrides[get_courier_service] = lambda: CourierServiceImpl(couriers)
+def client(couriers: CourierRepository, tmp_path: Path) -> Iterator[TestClient]:
+    service = CourierServiceImpl(
+        couriers,
+        JsonJobQueueRepository(tmp_path / "state" / "job_queue.json"),
+        CourierDispatcher(DistrictMap({frozenset({"Kadıköy", "Üsküdar"}): 5.2}, same_district_km=2.0)),
+        FakeOrderingClient(),
+        SystemClock(None),
+    )
+    app.dependency_overrides[get_courier_service] = lambda: service
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
 
@@ -74,6 +98,27 @@ def test_courier_with_a_job_stays_online(client: TestClient, couriers: CourierRe
     assert answer.status_code == 409
     assert "1001" in answer.json()["detail"]
     assert client.post("/couriers/C01/online").json() == {**OFFLINE, "online": True, "active_order_number": 1001}
+
+
+def test_assignment_answers_with_the_courier(client: TestClient) -> None:
+    client.post("/couriers/C01/online")
+
+    answer = client.post("/assignments", json=ASSIGNMENT)
+
+    assert (answer.status_code, answer.json()) == (200, {"courier_id": "C01", "courier_name": "Ahmet Şimşek"})
+
+
+def test_waiting_order_is_given_to_the_courier_who_goes_online(client: TestClient) -> None:  # BR-15
+    answer = client.post("/assignments", json=ASSIGNMENT)
+    assert (answer.status_code, answer.json()) == (200, {"courier_id": None, "courier_name": None})
+
+    assert client.post("/couriers/C01/online").json()["active_order_number"] == 1001
+
+
+def test_assignment_for_an_unknown_district_is_a_bad_request(client: TestClient) -> None:
+    client.post("/couriers/C01/online")
+
+    assert client.post("/assignments", json={**ASSIGNMENT, "restaurant_district": "Ankara"}).status_code == 400
 
 
 @pytest.mark.parametrize("action", ["online", "offline"])

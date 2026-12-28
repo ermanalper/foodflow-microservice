@@ -7,8 +7,10 @@ from api.schemas.order import (
     RejectOrderRequest,
     MarkReadyRequest,
     CancelOrderRequest,
+    AssignCourierRequest,
 )
 from dependencies import get_order_service
+from domain.courier_info import CourierInfo
 from domain.order import Order
 from domain.services.interfaces.order_service import OrderService
 from domain.order_status import OrderStatus
@@ -79,6 +81,20 @@ def cancel_order(
     order = service.cancel(
         request.email,
         order_number
+    )
+    return _to_response(order)
+
+
+# Called only by Delivery, when a waiting order gets a courier
+@router.post("/orders/{order_number}/courier")
+def assign_courier(
+        order_number: int,
+        request: AssignCourierRequest,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    order = service.assign_courier(
+        order_number,
+        CourierInfo(request.courier_id, request.courier_name)
     )
     return _to_response(order)
 

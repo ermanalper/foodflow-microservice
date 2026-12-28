@@ -51,6 +51,7 @@ loop for each waiting job (BR-15)
     HO --> DS : ServiceUnavailableError
     note right of DS : logged; the job stays in the queue
   end
+  note right of DS : Ordering refuses (404, 409) -> OrderStatusError:\nthe job stays in the queue, the next job is tried
   DS -> CO : assign(job)
   DS -> CP : save(free courier)
   DS -> Q : remove(order_number)
