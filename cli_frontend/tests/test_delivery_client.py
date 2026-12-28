@@ -1,0 +1,37 @@
+import json
+
+import httpx
+
+from clients.delivery_client import DeliveryClient
+
+
+def client_with(answer: httpx.Response, requests: list[httpx.Request]) -> DeliveryClient:
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return answer
+
+    client = DeliveryClient("http://delivery", 1.0)
+    client._http = httpx.Client(base_url="http://delivery", transport=httpx.MockTransport(handle))
+    return client
+
+
+def test_login_sends_the_id_and_pin_and_gives_the_courier_id() -> None:
+    requests: list[httpx.Request] = []
+    client = client_with(httpx.Response(200, json={"courier_id": "C01"}), requests)
+
+    assert client.login("C01", "0111") == "C01"
+    assert (requests[0].method, requests[0].url.path) == ("POST", "/couriers/login")
+    assert json.loads(requests[0].content) == {"courier_id": "C01", "pin": "0111"}
+
+
+def test_online_and_offline_are_sent_to_the_own_path() -> None:
+    requests: list[httpx.Request] = []
+    client = client_with(httpx.Response(200, json={"online": True}), requests)
+
+    client.go_online("C01")
+    client.go_offline("C/01?")
+
+    assert [(request.method, request.url.raw_path) for request in requests] == [
+        ("POST", b"/couriers/C01/online"),
+        ("POST", b"/couriers/C%2F01%3F/offline"),
+    ]

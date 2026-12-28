@@ -56,6 +56,21 @@ class FakeCatalogClient(CatalogClient):
         return {"R01-01": MenuItemInfo("R01-01", "Lahmacun", self.price, True)}
 
 
+class FakeDeliveryClient(DeliveryClient):
+    def __init__(self):
+        self.answers = True
+        self.courier = CourierInfo("C01", "Ahmet")
+        self.requested_orders = []
+
+    def request_courier(self, order: Order) -> CourierInfo | None:
+        self.requested_orders.append(order.order_number)
+
+        if not self.answers:
+            raise ServiceUnavailableError("Delivery service unavailable")
+
+        return self.courier
+
+
 class FixedClock(Clock):
     def now(self) -> datetime:
         return NOW
@@ -219,20 +234,6 @@ def test_list_orders_for_unknown_customer(
     with pytest.raises(CustomerNotFoundError):
         service.list_customer_orders(EMAIL)
 
-
-class FakeDeliveryClient(DeliveryClient):
-    def __init__(self):
-        self.answers = True
-        self.courier = CourierInfo("C01", "Ahmet")
-        self.requested_orders = []
-
-    def request_courier(self, order: Order) -> CourierInfo | None:
-        self.requested_orders.append(order.order_number)
-
-        if not self.answers:
-            raise ServiceUnavailableError("Delivery service unavailable")
-
-        return self.courier
 
 def test_accept_with_courier(service, customers, orders, delivery):
     save_customer(customers, 2)
