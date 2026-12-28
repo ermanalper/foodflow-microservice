@@ -6,7 +6,9 @@ from domain.order import Order
 from domain.repositories.customer_repository import CustomerRepository
 from domain.repositories.order_repository import OrderRepository
 from domain.services.interfaces.order_service import OrderService
-
+from domain.clients.delivery_client import DeliveryClient
+from domain.errors import OrderNotFoundError
+from domain.order_status import OrderStatus
 
 class OrderServiceImpl(OrderService):
     def __init__(
@@ -14,12 +16,14 @@ class OrderServiceImpl(OrderService):
         customers: CustomerRepository,
         orders: OrderRepository,
         catalog: CatalogClient,
+        delivery: DeliveryClient,
         districts: DistrictMap,
         clock: Clock,
     ) -> None:
         self._customers = customers
         self._orders = orders
         self._catalog = catalog
+        self._delivery = delivery
         self._districts = districts
         self._clock = clock
 
@@ -47,3 +51,75 @@ class OrderServiceImpl(OrderService):
             )
 
         return self._orders.list_by_customer(email)
+
+    def require_own_order(
+            self, restaurant_id: str, order_number: int
+    ) -> Order:
+        order = self._orders.get(order_number)
+
+        if order is None or order.restaurant_id != restaurant_id:
+            raise OrderNotFoundError(
+                f"Order {order_number} is not found."
+            )
+
+        return order
+
+    def accept(
+            self, restaurant_id: str, order_number: int, prep_minutes: int
+    ) -> Order:
+        order = self.require_own_order(restaurant_id, order_number)
+
+        order.accept(prep_minutes, self._clock.now())
+
+        courier = self._delivery.request_courier(order)
+
+        if courier is not None:
+            order.assign_courier(courier)
+
+        self._orders.save(order)
+
+        return order
+
+    def reject(
+            self, restaurant_id: str, order_number: int, reason: str
+    ) -> Order:
+        order = self.require_own_order(restaurant_id, order_number)
+
+        order.reject(reason)
+        self._orders.save(order)
+
+        return order
+
+    def mark_ready(
+            self, restaurant_id: str, order_number: int
+    ) -> Order:
+        order = self.require_own_order(restaurant_id, order_number)
+
+        order.mark_ready()
+        self._orders.save(order)
+
+        return order
+
+    def cancel(self, email: str, order_number: int) -> Order:
+        order = self._orders.get(order_number)
+
+        if order is None or order.customer_email != email:
+            raise OrderNotFoundError(
+                f"Order {order_number} is not found."
+            )
+
+        order.cancel()
+        self._orders.save(order)
+
+        return order
+
+    def list_restaurant_orders(
+            self, restaurant_id: str, status: OrderStatus | None = None
+    ) -> list[Order]:
+
+        orders = self._orders.list_by_restaurant(restaurant_id)
+
+        if status is not None:
+            return [order for order in orders if order.status == status]
+
+        return [order for order in orders if order.is_open()]

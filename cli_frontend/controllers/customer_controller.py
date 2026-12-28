@@ -146,3 +146,16 @@ class CustomerController:
         except ValueError:
             print("The quantity must be a whole number, e.g. 2.")
             return None
+
+    def cancel_order(self, order_number: str) -> None:
+        email = self._session.require(Role.CUSTOMER)
+
+        try:
+            number = int(order_number)
+        except ValueError:
+            print("Order number must be an integer.")
+            return
+
+        order = self._ordering.cancel(email, number)
+
+        print(f"Order {number}: {order['status']}")

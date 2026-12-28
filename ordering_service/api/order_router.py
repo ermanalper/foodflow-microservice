@@ -1,10 +1,17 @@
 from fastapi import APIRouter, Depends
 
 from api.schemas.cart import LineResponse
-from api.schemas.order import OrderResponse
+from api.schemas.order import (
+    OrderResponse,
+    AcceptOrderRequest,
+    RejectOrderRequest,
+    MarkReadyRequest,
+    CancelOrderRequest,
+)
 from dependencies import get_order_service
 from domain.order import Order
 from domain.services.interfaces.order_service import OrderService
+from domain.order_status import OrderStatus
 
 router = APIRouter(tags=["orders"])
 
@@ -20,6 +27,71 @@ def list_customer_orders(
         service: OrderService = Depends(get_order_service)
 ) -> list[OrderResponse]:
     orders = service.list_customer_orders(email)
+    return [_to_response(order) for order in orders]
+
+@router.post("/orders/{order_number}/accept")
+def accept_order(
+        order_number: int,
+        request: AcceptOrderRequest,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    order = service.accept(
+        request.restaurant_id,
+        order_number,
+        request.prep_minutes
+    )
+    return _to_response(order)
+
+
+@router.post("/orders/{order_number}/reject")
+def reject_order(
+        order_number: int,
+        request: RejectOrderRequest,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    order = service.reject(
+        request.restaurant_id,
+        order_number,
+        request.reason
+    )
+    return _to_response(order)
+
+
+@router.post("/orders/{order_number}/ready")
+def mark_ready(
+        order_number: int,
+        request: MarkReadyRequest,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    order = service.mark_ready(
+        request.restaurant_id,
+        order_number
+    )
+    return _to_response(order)
+
+
+@router.post("/orders/{order_number}/cancel")
+def cancel_order(
+        order_number: int,
+        request: CancelOrderRequest,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    order = service.cancel(
+        request.email,
+        order_number
+    )
+    return _to_response(order)
+
+
+@router.get("/restaurants/{restaurant_id}/orders")
+def list_restaurant_orders(
+        restaurant_id: str,
+        status: OrderStatus | None = None,
+        service: OrderService = Depends(get_order_service)
+) -> list[OrderResponse]:
+    orders = service.list_restaurant_orders(
+        restaurant_id, status
+    )
     return [_to_response(order) for order in orders]
 
 def _to_response(order: Order) -> OrderResponse:

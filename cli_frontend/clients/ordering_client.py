@@ -38,3 +38,61 @@ class OrderingClient(ServiceClient):
 
     def list_customer_orders(self, email: str) -> list[dict[str, Any]]:
         return self._request("GET", f"/customers/{quote(email, safe='')}/orders")
+
+        def list_restaurant_orders(
+                self, restaurant_id: str, status: str | None = None
+        ) -> list[dict[str, Any]]:
+            path = f"/restaurants/{quote(restaurant_id, safe='')}/orders"
+        query = {"status": status} if status is not None else None
+
+        return self._request("GET", path, query=query)
+
+    def accept(
+            self, restaurant_id: str, order_number: int, prep_minutes: int
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/orders/{order_number}/accept",
+            {
+                "restaurant_id": restaurant_id,
+                "prep_minutes": prep_minutes
+            }
+        )
+
+    def reject(
+            self, restaurant_id: str, order_number: int, reason: str
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/orders/{order_number}/reject",
+            {
+                "restaurant_id": restaurant_id,
+                "reason": reason
+            }
+        )
+
+    def mark_ready(
+            self, restaurant_id: str, order_number: int
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/orders/{order_number}/ready",
+            {"restaurant_id": restaurant_id}
+        )
+
+    def cancel(
+            self, email: str, order_number: int
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/orders/{order_number}/cancel",
+            {"email": email}
+        )
+
+    def list_restaurant_orders(
+            self, restaurant_id: str, status: str | None = None
+    ) -> list[dict[str, Any]]:
+        path = f"/restaurants/{quote(restaurant_id, safe='')}/orders"
+        query = {"status": status} if status is not None else None
+
+        return self._request("GET", path, query=query)
