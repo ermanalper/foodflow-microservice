@@ -1,0 +1,38 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from domain.errors import (
+    CourierNotFoundError,
+    DomainError,
+    InvalidCredentialsError,
+    PersistenceError,
+)
+
+logger = logging.getLogger(__name__)
+
+# docs/design/api.md, "Errors". Every other DomainError is a broken business rule: 409.
+STATUS_CODES: dict[type[DomainError], int] = {
+    InvalidCredentialsError: 400,
+    CourierNotFoundError: 404,
+}
+
+
+def add_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(DomainError)
+    def refuse(request: Request, error: DomainError) -> JSONResponse:
+        return JSONResponse({"detail": error.message}, STATUS_CODES.get(type(error), 409))
+
+    # the message has the file path, so it goes to the log and not to the user
+    @app.exception_handler(PersistenceError)
+    def storage_failed(request: Request, error: PersistenceError) -> JSONResponse:
+        logger.error("%s %s: %s", request.method, request.url.path, error.message)
+        return JSONResponse({"detail": "The data could not be read or saved."}, 500)
+
+    # FastAPI answers 422 by default
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
+        problems = [f"{'.'.join(str(part) for part in e['loc'][1:])}: {e['msg']}" for e in error.errors()]
+        return JSONResponse({"detail": "; ".join(problems)}, 400)

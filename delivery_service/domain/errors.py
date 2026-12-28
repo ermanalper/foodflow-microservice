@@ -1,0 +1,20 @@
+class DomainError(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class CourierNotFoundError(DomainError):
+    pass
+
+
+class InvalidCredentialsError(DomainError):
+    pass
+
+
+class CourierHasActiveJobError(DomainError):
+    pass
+
+
+class PersistenceError(DomainError):
+    pass

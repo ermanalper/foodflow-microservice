@@ -1,3 +1,4 @@
+from controllers.courier_controller import CourierController
 from controllers.customer_controller import CustomerController
 from controllers.owner_controller import OwnerController
 from errors import NotLoggedInError, ServiceError
@@ -30,6 +31,10 @@ REJECT = ("reject <orderNo> <reason>", "Reject an order")
 MARK_READY = ("mark-ready <orderNo>", "Mark an order ready")
 READY = ("ready <orderNo>", "Mark an order ready")
 CANCEL = ("cancel <orderNo>", "Cancel an order")
+
+COURIER_LOGIN = ("courier-login <courierId> <pin>", "Login as a courier")
+ONLINE = ("online", "Start taking orders")
+OFFLINE = ("offline", "Stop taking orders")
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
 SCREENS: dict[Role | None, list[tuple[str, str]]] = {
@@ -37,6 +42,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         ("register", "Register a new customer interactively"),
         ("login", "Login as a customer with an existing email"),
         OWNER_LOGIN,
+        COURIER_LOGIN,
         *RESTAURANTS,
         MENU,
     ],
@@ -65,7 +71,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         READY,
         LOGOUT
     ],
-    Role.COURIER: [LOGOUT],
+    Role.COURIER: [ONLINE, OFFLINE, LOGOUT],
 }
 EVERY_SCREEN = [
     ("whoami", "Show who is logged in"),
@@ -75,10 +81,13 @@ EVERY_SCREEN = [
 
 
 class CommandLoop:
-    def __init__(self, session: Session, customer: CustomerController, owner: OwnerController) -> None:
+    def __init__(
+        self, session: Session, customer: CustomerController, owner: OwnerController, courier: CourierController
+    ) -> None:
         self._session = session
         self._customer = customer
         self._owner = owner
+        self._courier = courier
 
     def run(self) -> None:
         print("Welcome to FoodFlow! Type 'help' for available commands.")
@@ -180,6 +189,21 @@ class CommandLoop:
                         self._customer.cancel_order(args[0])
                     else:
                         print(f"Usage: {CANCEL[0]}")
+                case "courier-login":
+                    if len(args) == 2:
+                        self._courier.log_in(args[0], args[1])
+                    else:
+                        print(f"Usage: {COURIER_LOGIN[0]}")
+                case "online":
+                    if args:
+                        print(f"Usage: {ONLINE[0]}")
+                    else:
+                        self._courier.go_online()
+                case "offline":
+                    if args:
+                        print(f"Usage: {OFFLINE[0]}")
+                    else:
+                        self._courier.go_offline()
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")

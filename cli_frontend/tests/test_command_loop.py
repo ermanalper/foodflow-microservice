@@ -4,8 +4,10 @@ from typing import Any
 import pytest
 
 from clients.catalog_client import CatalogClient
+from clients.delivery_client import DeliveryClient
 from clients.ordering_client import OrderingClient
 from command_loop import CommandLoop
+from controllers.courier_controller import CourierController
 from controllers.customer_controller import CustomerController
 from controllers.owner_controller import OwnerController
 from errors import ServiceError
@@ -168,6 +170,27 @@ class FakeCatalogClient(CatalogClient):
         }
 
 
+class FakeDeliveryClient(DeliveryClient):
+    def __init__(self) -> None:
+        self.active_order_number: int | None = None
+        self.actions: list[tuple[str, str]] = []
+
+    def login(self, courier_id: str, pin: str) -> str:
+        if (courier_id, pin) != ("C01", "1111"):
+            raise ServiceError("Wrong courier id or PIN.")
+        return courier_id
+
+    def go_online(self, courier_id: str) -> dict[str, Any]:
+        self.actions.append(("online", courier_id))
+        return {"online": True, "district": "Kadıköy", "active_order_number": self.active_order_number}
+
+    def go_offline(self, courier_id: str) -> dict[str, Any]:
+        if self.active_order_number is not None:
+            raise ServiceError("You cannot go offline before you deliver order 1001.")
+        self.actions.append(("offline", courier_id))
+        return {"online": False, "district": "Kadıköy", "active_order_number": None}
+
+
 @pytest.fixture
 def catalog() -> FakeCatalogClient:
     return FakeCatalogClient()
@@ -176,6 +199,11 @@ def catalog() -> FakeCatalogClient:
 @pytest.fixture
 def ordering() -> FakeOrderingClient:
     return FakeOrderingClient()
+
+
+@pytest.fixture
+def delivery() -> FakeDeliveryClient:
+    return FakeDeliveryClient()
 
 
 @pytest.fixture
@@ -188,6 +216,7 @@ def run(
     session: Session,
     catalog: FakeCatalogClient,
     ordering: FakeOrderingClient,
+    delivery: FakeDeliveryClient,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> Run:
@@ -195,6 +224,7 @@ def run(
         session,
         CustomerController(catalog, ordering, session),
         OwnerController(catalog, ordering, session),
+        CourierController(delivery, session),
     )
 
     def type_lines(*lines: str) -> str:
@@ -235,7 +265,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
 @pytest.mark.parametrize(
     ("role", "commands"),
     [
-        (None, {"register", "login", "owner-login", "restaurants", "menu"}),
+        (None, {"register", "login", "owner-login", "courier-login", "restaurants", "menu"}),
         (Role.CUSTOMER, {
             "restaurants", "menu", "add", "cart",
             "order", "list-orders", "cancel", "logout"
@@ -245,7 +275,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
             "set-availability", "list-orders", "accept",
             "reject", "mark-ready", "ready", "logout"
         }),
-        (Role.COURIER, {"logout"}),
+        (Role.COURIER, {"online", "offline", "logout"}),
     ],
 )
 def test_each_role_has_only_its_own_commands(
@@ -272,6 +302,9 @@ def test_each_role_has_only_its_own_commands(
         "mark-ready",
         "ready",
         "cancel",
+        "courier-login",
+        "online",
+        "offline",
     ):
         session.log_out()
         if role is not None:
@@ -586,3 +619,35 @@ def test_owner_cannot_cancel_order(run, ordering):
 
     assert "Unknown command" in printed
     assert ordering.order_actions == []
+
+
+def test_courier_logs_in_and_goes_online_and_offline(
+    run: Run, session: Session, delivery: FakeDeliveryClient
+) -> None:  # UC11
+    printed = run("courier-login C01 1111", "whoami", "online", "offline")
+
+    assert "logged in as courier C01" in printed
+    assert "You are logged in as a courier (C01)." in printed
+    assert "You are online in Kadıköy." in printed
+    assert "You are offline." in printed
+    assert delivery.actions == [("online", "C01"), ("offline", "C01")]
+    assert session.require(Role.COURIER) == "C01"
+
+
+def test_courier_with_a_wrong_pin_stays_logged_out(run: Run, session: Session) -> None:  # BR-9
+    printed = run("courier-login C01 9999", "courier-login C01", "online")
+
+    assert "Wrong courier id or PIN." in printed
+    assert "Usage: courier-login <courierId> <pin>" in printed
+    assert "Unknown command: 'online'" in printed
+    assert session.role is None
+
+
+def test_courier_with_a_job_sees_it_and_cannot_go_offline(run: Run, delivery: FakeDeliveryClient) -> None:  # BR-16
+    delivery.active_order_number = 1001
+
+    printed = run("courier-login C01 1111", "online", "offline")
+
+    assert "Your current order: 1001" in printed
+    assert "You cannot go offline before you deliver order 1001." in printed
+    assert "You are offline." not in printed
