@@ -7,6 +7,7 @@ from clients.catalog_client import CatalogClient
 from clients.ordering_client import OrderingClient
 from command_loop import CommandLoop
 from controllers.customer_controller import CustomerController
+from controllers.owner_controller import OwnerController
 from errors import ServiceError
 from session import Role, Session
 
@@ -82,6 +83,8 @@ class FakeOrderingClient(OrderingClient):
 class FakeCatalogClient(CatalogClient):
     def __init__(self) -> None:
         self.filters: list[tuple[str | None, str | None]] = []
+        self.added_items: list[tuple[str, str, str, str]] = []
+        self.updated_items: list[tuple[str, str, dict[str, Any]]] = []
         self.restaurants: list[dict[str, Any]] = [
             {
                 "id": "R01",
@@ -111,6 +114,23 @@ class FakeCatalogClient(CatalogClient):
             raise ServiceError("There is no such restaurant.")
         return self.menus[restaurant_id]
 
+    def login_owner(self, restaurant_id: str, pin: str) -> str:
+        if (restaurant_id, pin) != ("R01", "1111"):
+            raise ServiceError("Wrong restaurant id or PIN.")
+        return restaurant_id
+
+    def add_menu_item(self, restaurant_id: str, name: str, category: str, price: str) -> dict[str, Any]:
+        self.added_items.append((restaurant_id, name, category, price))
+        return {"id": f"{restaurant_id}-09", "name": name, "category": category, "price": price, "available": True}
+
+    def update_menu_item(self, restaurant_id: str, item_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        self.updated_items.append((restaurant_id, item_id, changes))
+        return {
+            "id": item_id,
+            "price": changes.get("price", "140.0"),
+            "available": changes.get("available", True),
+        }
+
 
 @pytest.fixture
 def catalog() -> FakeCatalogClient:
@@ -135,7 +155,11 @@ def run(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> Run:
-    loop = CommandLoop(session, CustomerController(catalog, ordering, session))
+    loop = CommandLoop(
+        session,
+        CustomerController(catalog, ordering, session),
+        OwnerController(catalog, ordering, session),
+    )
 
     def type_lines(*lines: str) -> str:
         typed = iter(lines)
@@ -175,16 +199,31 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
 @pytest.mark.parametrize(
     ("role", "commands"),
     [
-        (None, {"register", "login", "restaurants", "menu"}),
+        (None, {"register", "login", "owner-login", "restaurants", "menu"}),
         (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "order", "logout"}),
-        (Role.OWNER, {"menu", "logout"}),
+        (Role.OWNER, {"menu", "add-item-to-menu", "change-price", "set-availability", "logout"}),
         (Role.COURIER, {"logout"}),
     ],
 )
 def test_each_role_has_only_its_own_commands(
     run: Run, session: Session, role: Role | None, commands: set[str]
 ) -> None:
-    for command in ("register", "login", "restaurants", "menu", "add", "cart", "order", "logout", "whoami", "help"):
+    for command in (
+        "register",
+        "login",
+        "owner-login",
+        "restaurants",
+        "menu",
+        "add",
+        "cart",
+        "order",
+        "add-item-to-menu",
+        "change-price",
+        "set-availability",
+        "logout",
+        "whoami",
+        "help",
+    ):
         session.log_out()
         if role is not None:
             session.log_in(role, "id")
@@ -351,3 +390,47 @@ def test_exit(run: Run, command: str) -> None:
 
     assert "Goodbye!" in printed
     assert "not logged in" not in printed
+
+
+def test_owner_login_and_refused_login(run: Run, session: Session) -> None:  # CO7, BR-9
+    assert "Wrong restaurant id or PIN." in run("owner-login R01 0000")
+    assert session.role is None
+
+    assert "logged in as the owner of restaurant R01" in run("owner-login R01 1111")
+    assert session.require(Role.OWNER) == "R01"
+
+
+def test_owner_adds_multi_word_menu_item(run: Run, catalog: FakeCatalogClient) -> None:  # CO8
+    printed = run("owner-login R01 1111", "add-item-to-menu Adana Kebap Main 249.90")
+
+    assert "Added R01-09 Adana Kebap (Main, 249.90 TRY)." in printed
+    assert catalog.added_items == [("R01", "Adana Kebap", "Main", "249.90")]
+
+
+def test_owner_changes_price_and_availability(run: Run, catalog: FakeCatalogClient) -> None:  # CO9, CO10
+    printed = run("owner-login R01 1111", "change-price R01-01 175", "set-availability R01-04 off")
+
+    assert "Updated R01-01 price to 175.00 TRY." in printed
+    assert "Updated R01-04: unavailable." in printed
+    assert catalog.updated_items == [
+        ("R01", "R01-01", {"price": "175"}),
+        ("R01", "R01-04", {"available": False}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("add-item-to-menu Kunefe 180", "Usage: add-item-to-menu"),
+        ("add-item-to-menu Kunefe Dessert abc", "Price must be a number"),
+        ("change-price R01-01", "Usage: change-price"),
+        ("change-price R01-01 NaN", "Price must be a number"),
+        ("set-availability R01-01 maybe", "Availability must be on or off."),
+    ],
+)
+def test_owner_invalid_input_does_not_call_catalog(
+    run: Run, catalog: FakeCatalogClient, command: str, expected: str
+) -> None:  # BR-9
+    assert expected in run("owner-login R01 1111", command)
+    assert catalog.added_items == []
+    assert catalog.updated_items == []

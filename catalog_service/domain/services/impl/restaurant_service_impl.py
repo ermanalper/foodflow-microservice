@@ -1,10 +1,13 @@
 from datetime import datetime
 
 from domain.clock import Clock
-from domain.errors import RestaurantNotFoundError
+from domain.errors import RestaurantNotFoundError, InvalidCredentialsError
 from domain.repositories.restaurant_repository import RestaurantRepository
 from domain.restaurant import Restaurant
 from domain.services.interfaces.restaurant_service import RestaurantService
+from domain.menu_item import MenuItem
+from domain.money import Money
+
 
 
 class RestaurantServiceImpl(RestaurantService):
@@ -26,3 +29,29 @@ class RestaurantServiceImpl(RestaurantService):
     # no time given means now
     def is_open(self, restaurant_id: str, at: datetime | None) -> bool:
         return self.get_restaurant(restaurant_id).is_open_at(self._clock.now() if at is None else at)
+
+    def login_owner(self, restaurant_id: str, pin: str) -> str:
+        restaurant = self._restaurants.get(restaurant_id)
+        if restaurant is None or not restaurant.owner.matches_pin(pin):
+            raise InvalidCredentialsError("Wrong restaurant id or PIN.")
+        return restaurant.id
+
+
+    def add_menu_item(self, restaurant_id: str, name: str, category: str, price: Money) -> MenuItem:
+        restaurant = self.get_restaurant(restaurant_id)
+        item = restaurant.create_menu_item(name, category, price)
+        self._restaurants.save(restaurant)
+        return item
+
+
+    def update_menu_item(
+        self, restaurant_id: str, item_id: str, price: Money | None, available: bool | None
+    ) -> MenuItem:
+        restaurant = self.get_restaurant(restaurant_id)
+        item = restaurant.get_menu_item(item_id)
+        if price is not None:
+            item.change_price(price)
+        if available is not None:
+            item.set_available(available)
+        self._restaurants.save(restaurant)
+        return item
