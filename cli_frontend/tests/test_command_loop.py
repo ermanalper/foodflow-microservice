@@ -21,6 +21,10 @@ class FakeOrderingClient(OrderingClient):
     def __init__(self) -> None:
         self.customers: dict[str, dict[str, str]] = {}
         self.added: list[tuple[str, str, int]] = []
+        self.orders: dict[str, list[dict[str, Any]]] = {}
+
+    def list_customer_orders(self, email: str) -> list[dict[str, Any]]:
+        return self.orders.get(email, [])
 
     def register(self, customer: dict[str, str]) -> dict[str, Any]:
         if customer["email"] in self.customers:
@@ -200,7 +204,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
     ("role", "commands"),
     [
         (None, {"register", "login", "owner-login", "restaurants", "menu"}),
-        (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "order", "logout"}),
+        (Role.CUSTOMER, {"restaurants", "menu", "add", "cart", "order", "list-orders", "logout"}),
         (Role.OWNER, {"menu", "add-item-to-menu", "change-price", "set-availability", "logout"}),
         (Role.COURIER, {"logout"}),
     ],
@@ -434,3 +438,41 @@ def test_owner_invalid_input_does_not_call_catalog(
     assert expected in run("owner-login R01 1111", command)
     assert catalog.added_items == []
     assert catalog.updated_items == []
+
+def test_customer_has_no_orders(run: Run) -> None:
+    assert "You have no orders." in run(*REGISTER, "list-orders")
+
+
+@pytest.mark.parametrize(
+    ("courier_id", "courier_name", "expected"),
+    [
+        (None, None, "Courier: Not assigned"),
+        ("C01", "Ali", "Courier: Ali (C01)"),
+    ],
+)
+def test_customer_lists_orders(
+        run: Run,
+        ordering: FakeOrderingClient,
+        courier_id: str | None,
+        courier_name: str | None,
+        expected: str,
+) -> None:
+    ordering.orders[EMAIL] = [
+        {
+            "order_number": 1001,
+            "restaurant_name": "Usta",
+            "status": "PLACED",
+            "subtotal": "281.00",
+            "delivery_fee": "57.00",
+            "total": "338.00",
+            "courier_id": courier_id,
+            "courier_name": courier_name,
+        }
+    ]
+
+    printed = run(*REGISTER, "list-orders")
+
+    assert "Order: 1001" in printed
+    assert "Status: PLACED" in printed
+    assert "Total: 338.00 TRY" in printed
+    assert expected in printed

@@ -35,3 +35,6 @@ class OrderingClient(ServiceClient):
 
     def _item_path(self, email: str, item_id: str) -> str:
         return f"/customers/{quote(email, safe='')}/cart/items/{quote(item_id, safe='')}"
+
+    def list_customer_orders(self, email: str) -> list[dict[str, Any]]:
+        return self._request("GET", f"/customers/{quote(email, safe='')}/orders")

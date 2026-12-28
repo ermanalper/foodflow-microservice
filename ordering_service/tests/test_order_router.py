@@ -28,6 +28,7 @@ from domain.services.interfaces.order_service import OrderService
 class FakeOrderService(OrderService):
     def __init__(self) -> None:
         self.error: DomainError | None = None
+        self.listed_orders: list[Order] = []
 
     def place_order(self, email: str) -> Order:
         if self.error is not None:
@@ -41,7 +42,10 @@ class FakeOrderService(OrderService):
             delivery_fee=Money(Decimal("29.00")),
             payment_method=CashPayment(),
         )
-
+    def list_customer_orders(self, email: str) -> list[Order]:
+        if self.error is not None:
+            raise self.error
+        return self.listed_orders
 
 @pytest.fixture
 def service() -> FakeOrderService:
@@ -101,3 +105,34 @@ def test_refusal_becomes_a_status_code_with_its_message(
 
     assert response.status_code == status_code
     assert response.json() == {"detail": "refused"}
+
+def test_list_customer_orders(
+        client: TestClient, service: FakeOrderService
+) -> None:
+    service.listed_orders = [
+        service.place_order("ayse@example.com")
+    ]
+
+    response = client.get("/customers/ayse@example.com/orders")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["order_number"] == 1001
+    assert response.json()[0]["courier_name"] is None
+
+
+def test_list_customer_orders_empty(client: TestClient) -> None:
+    response = client.get("/customers/ayse@example.com/orders")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_customer_orders_not_found(
+        client: TestClient, service: FakeOrderService
+) -> None:
+    service.error = CustomerNotFoundError("Customer not found")
+
+    response = client.get("/customers/unknown@example.com/orders")
+
+    assert response.status_code == 404

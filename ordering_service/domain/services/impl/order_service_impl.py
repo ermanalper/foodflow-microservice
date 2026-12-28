@@ -38,3 +38,12 @@ class OrderServiceImpl(OrderService):
         self._orders.save(order)
         self._customers.save(customer)
         return order
+    def list_customer_orders(self, email: str) -> list[Order]:
+        customer = self._customers.get(email)
+
+        if customer is None:
+            raise CustomerNotFoundError(
+                f"Customer with email: {email} is not found"
+            )
+
+        return self._orders.list_by_customer(email)

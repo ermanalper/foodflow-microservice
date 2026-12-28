@@ -14,6 +14,13 @@ router = APIRouter(tags=["orders"])
 def place_order(email: str, service: OrderService = Depends(get_order_service)) -> OrderResponse:
     return _to_response(service.place_order(email))
 
+@router.get("/customers/{email}/orders")
+def list_customer_orders(
+        email: str,
+        service: OrderService = Depends(get_order_service)
+) -> list[OrderResponse]:
+    orders = service.list_customer_orders(email)
+    return [_to_response(order) for order in orders]
 
 def _to_response(order: Order) -> OrderResponse:
     courier = order.courier
