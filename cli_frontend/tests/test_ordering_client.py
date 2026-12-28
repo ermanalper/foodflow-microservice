@@ -96,3 +96,14 @@ def test_change_remove_and_clear_requests() -> None:
         ("DELETE", b"/customers/a%40b/cart/items/R01%2F01", b""),
         ("DELETE", b"/customers/a%40b/cart", b""),
     ]
+
+def test_list_customer_orders() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.raw_path == b"/customers/a%40b/orders"
+
+        return httpx.Response(200, json=[{"order_number": 1001}])
+
+    assert client_with(answer).list_customer_orders("a@b") == [
+        {"order_number": 1001}
+    ]

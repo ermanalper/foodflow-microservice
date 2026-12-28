@@ -113,6 +113,32 @@ class CustomerController:
         print(f"Payment: {order['payment_method']}")
         print(f"Status: {order['status']}")
 
+    def show_orders(self) -> None:
+        email = self._session.require(Role.CUSTOMER)
+        orders = self._ordering.list_customer_orders(email)
+
+        if not orders:
+            print("You have no orders.")
+            return
+
+        print("\n--- MY ORDERS ---")
+
+        for order in orders:
+            print(f"\nOrder: {order['order_number']}")
+            print(f"Restaurant: {order['restaurant_name']}")
+            print(f"Status: {order['status']}")
+            print(f"Subtotal: {Decimal(order['subtotal']):.2f} TRY")
+            print(f"Delivery fee: {Decimal(order['delivery_fee']):.2f} TRY")
+            print(f"Total: {Decimal(order['total']):.2f} TRY")
+
+            courier_name = order["courier_name"]
+            courier_id = order["courier_id"]
+
+            if courier_name is None:
+                print("Courier: Not assigned")
+            else:
+                print(f"Courier: {courier_name} ({courier_id})")
+
     # Only checks that it is a number; the allowed range is a rule of the ordering service (BR-1)
     def _to_count(self, quantity: str) -> int | None:
         try:

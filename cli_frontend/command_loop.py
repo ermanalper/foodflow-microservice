@@ -22,7 +22,7 @@ CHANGE_PRICE = ("change-price <itemId> <price>", "Change the price of an item")
 SET_AVAILABILITY = ("set-availability <itemId> <on|off>", "Mark an item available or unavailable")
 
 ORDER = ("order", "Place the order, cash on delivery")
-
+LIST_ORDERS = ("list-orders", "Show your orders")
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
 # A command that is not here is unknown on that screen, so a new command needs a line here and a case in _handle.
 SCREENS: dict[Role | None, list[tuple[str, str]]] = {
@@ -33,8 +33,8 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         *RESTAURANTS,
         MENU,
     ],
-  
-    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, ORDER, LOGOUT],
+
+    Role.CUSTOMER: [*RESTAURANTS, MENU, ADD, *CART, ORDER, LIST_ORDERS, LOGOUT],
     Role.OWNER: [MENU, ADD_MENU_ITEM, CHANGE_PRICE, SET_AVAILABILITY, LOGOUT],
     Role.COURIER: [LOGOUT],
 }
@@ -113,6 +113,11 @@ class CommandLoop:
                         print(f"Usage: {ORDER[0]}")
                     else:
                         self._customer.place_order()
+                case "list-orders":
+                    if args:
+                        print(f"Usage: {LIST_ORDERS[0]}")
+                    else:
+                        self._customer.show_orders()
                 case "logout":
                     self._session.log_out()
                     print("Logged out successfully.")

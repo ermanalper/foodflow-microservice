@@ -176,3 +176,29 @@ def test_cart_is_kept_if_the_order_cannot_be_saved(
     with pytest.raises(PersistenceError):
         OrderServiceImpl(customers, broken, catalog, DISTRICTS, FixedClock()).place_order(EMAIL)
     assert quantity_in_cart(customers) == 2
+
+def test_list_customer_orders(
+        service: OrderService, customers: CustomerRepository
+) -> None:
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    result = service.list_customer_orders(EMAIL)
+
+    assert len(result) == 1
+    assert result[0].order_number == order.order_number
+
+
+def test_list_orders_when_customer_has_no_orders(
+        service: OrderService, customers: CustomerRepository
+) -> None:
+    save_customer(customers, 0)
+
+    assert service.list_customer_orders(EMAIL) == []
+
+
+def test_list_orders_for_unknown_customer(
+        service: OrderService
+) -> None:
+    with pytest.raises(CustomerNotFoundError):
+        service.list_customer_orders(EMAIL)
