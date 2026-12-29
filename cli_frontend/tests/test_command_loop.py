@@ -348,7 +348,7 @@ def test_each_role_has_only_its_own_commands(
 def test_restaurants_are_listed_open_or_closed(run: Run) -> None:  # UC2
     lines = [line.split() for line in run("restaurants").splitlines() if line.startswith("R01")]
 
-    columns = ["R01", "Kebapçı", "Mehmet", "Turkish", "Kadıköy", "min.", "150.00", "TRY"]
+    columns = ["R01", "Kebapçı", "Mehmet", "Turkish", "Kadıköy", "min.", "150.00", "TL"]
     assert lines == [[*columns, "OPEN"], [*columns, "CLOSED"]]
 
 
@@ -385,11 +385,11 @@ def test_menu_is_grouped_by_category(run: Run) -> None:  # UC4, BR-17
     start = lines.index(["[Main]"])
     assert lines[start : start + 6] == [
         ["[Main]"],
-        ["R01-01", "Lahmacun", "140.00", "TRY"],
-        ["R01-08", "Pide", "199.99", "TRY"],
+        ["R01-01", "Lahmacun", "140.00", "TL"],
+        ["R01-08", "Pide", "199.99", "TL"],
         [],
         ["[Drink]"],
-        ["R01-05", "Ayran", "40.00", "TRY", "UNAVAILABLE"],
+        ["R01-05", "Ayran", "40.00", "TL", "UNAVAILABLE"],
     ]
 
 
@@ -407,7 +407,7 @@ def test_menu_that_cannot_be_shown(run: Run, line: str, message: str) -> None:
 
 
 def test_add_item(run: Run, ordering: FakeOrderingClient) -> None:  # UC5
-    assert "Added 2 x Lahmacun. Cart subtotal: 281.00 TRY" in run(*REGISTER, "add R01-01 2")
+    assert "Added 2 x Lahmacun. Cart subtotal: 281.00 TL" in run(*REGISTER, "add R01-01 2")
     assert ordering.added == [(EMAIL, "R01-01", 2)]
 
 
@@ -429,10 +429,10 @@ def test_cart_shows_lines_and_totals(run: Run) -> None:  # UC5
 
     start = lines.index(["Cart", "-", "Usta"])
     assert lines[start + 1 : start + 5] == [
-        ["R01-01", "Lahmacun", "2", "x", "140.50", "=", "281.00", "TRY"],
-        ["Subtotal", "281.00", "TRY"],
-        ["Delivery", "fee", "57.00", "TRY"],
-        ["Total", "338.00", "TRY"],
+        ["R01-01", "Lahmacun", "2", "x", "140.50", "=", "281.00", "TL"],
+        ["Subtotal", "281.00", "TL"],
+        ["Delivery", "fee", "57.00", "TL"],
+        ["Total", "338.00", "TL"],
     ]
 
 
@@ -446,8 +446,8 @@ def test_empty_cart_and_wrong_cart_command(run: Run) -> None:
 @pytest.mark.parametrize(
     ("line", "message", "left"),
     [
-        ("cart set R01-01 5", "Quantity updated. Cart subtotal: 281.00 TRY", [(EMAIL, "R01-01", 5)]),
-        ("cart remove R01-01", "Item removed. Cart subtotal: 281.00 TRY", []),
+        ("cart set R01-01 5", "Quantity updated. Cart subtotal: 281.00 TL", [(EMAIL, "R01-01", 5)]),
+        ("cart remove R01-01", "Item removed. Cart subtotal: 281.00 TL", []),
         ("cart clear", "Your cart is now empty.", []),
         ("cart set R01-01 two", "must be a whole number", [(EMAIL, "R01-01", 2)]),
         ("cart set R01-01", "Usage: cart", [(EMAIL, "R01-01", 2)]),
@@ -469,10 +469,10 @@ def test_order_shows_the_receipt_and_empties_the_cart(run: Run) -> None:  # UC6
     assert lines[start + 1 : start + 10] == [
         ["Restaurant:", "Usta"],
         ["Deliver", "to:", "Moda", "1,", "Kadıköy"],
-        ["R01-01", "Lahmacun", "2", "x", "140.50", "=", "281.00", "TRY"],
-        ["Subtotal", "281.00", "TRY"],
-        ["Delivery", "fee", "57.00", "TRY"],
-        ["Total", "338.00", "TRY"],
+        ["R01-01", "Lahmacun", "2", "x", "140.50", "=", "281.00", "TL"],
+        ["Subtotal", "281.00", "TL"],
+        ["Delivery", "fee", "57.00", "TL"],
+        ["Total", "338.00", "TL"],
         ["Payment:", "cash", "on", "delivery"],
         ["Status:", "PLACED"],
         ["Your", "cart", "is", "empty."],
@@ -511,14 +511,14 @@ def test_owner_login_and_refused_login(run: Run, session: Session) -> None:  # C
 def test_owner_adds_multi_word_menu_item(run: Run, catalog: FakeCatalogClient) -> None:  # CO8
     printed = run("owner-login R01 1111", "add-item-to-menu Adana Kebap Main 249.90")
 
-    assert "Added R01-09 Adana Kebap (Main, 249.90 TRY)." in printed
+    assert "Added R01-09 Adana Kebap (Main, 249.90 TL)." in printed
     assert catalog.added_items == [("R01", "Adana Kebap", "Main", "249.90")]
 
 
 def test_owner_changes_price_and_availability(run: Run, catalog: FakeCatalogClient) -> None:  # CO9, CO10
     printed = run("owner-login R01 1111", "change-price R01-01 175", "set-availability R01-04 off")
 
-    assert "Updated R01-01 price to 175.00 TRY." in printed
+    assert "Updated R01-01 price to 175.00 TL." in printed
     assert "Updated R01-04: unavailable." in printed
     assert catalog.updated_items == [
         ("R01", "R01-01", {"price": "175"}),
@@ -578,7 +578,7 @@ def test_customer_lists_orders(
 
     assert "Order: 1001" in printed
     assert "Status: PLACED" in printed
-    assert "Total: 338.00 TRY" in printed
+    assert "Total: 338.00 TL" in printed
     assert expected in printed
 
 def test_owner_lists_new_orders(run, ordering):

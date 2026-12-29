@@ -16,6 +16,7 @@ from domain.repositories.job_queue_repository import JobQueueRepository
 from domain.services.interfaces.courier_service import CourierService
 from domain.current_job import CurrentJob
 
+# GRASP Controller (UC11, UC12, UC15); SOLID DIP: depends on repository, OrderingClient, and Clock interfaces.
 class CourierServiceImpl(CourierService):
     def __init__(
         self,

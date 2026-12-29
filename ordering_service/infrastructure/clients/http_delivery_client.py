@@ -4,9 +4,10 @@ from domain.order import Order, CourierInfo
 from domain.errors import ServiceUnavailableError
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements DeliveryClient over HTTP with timeouts.
 class HttpDeliveryClient:
 
-    def __init__(self, base_url: str, timeout: float):
+    def __init__(self, base_url: str, timeout: float) -> None:
         self._http = httpx.Client(
             base_url=base_url,
             timeout=timeout

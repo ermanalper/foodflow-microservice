@@ -10,7 +10,23 @@ skinparam classAttributeIconSize 0
 skinparam nodesep 25
 skinparam ranksep 40
 package delivery_service {
+class dependencies <<module>> {
+  + get_courier_repository() : CourierRepository
+  + get_job_queue_repository() : JobQueueRepository
+  + get_district_repository() : DistrictRepository
+  + get_courier_dispatcher() : CourierDispatcher
+  + get_ordering_client() : OrderingClient
+  + get_clock() : Clock
+  + get_courier_service() : CourierService
+}
 package api {
+  class error_handlers <<module>> {
+    + STATUS_CODES : dict[type[DomainError], int] {static}
+    + add_error_handlers(app : FastAPI) : None
+  }
+  class request_logging <<module>> {
+    + add_request_logging(app : FastAPI) : None
+  }
   class courier_router <<FastAPI router>> {
     - service : CourierService
     + login(request : CourierLoginRequest) : CourierResponse
@@ -149,6 +165,11 @@ package infrastructure {
     }
   }
 
+  class logging_config <<module>> {
+    + close_file_handlers(logger : logging.Logger) : None
+    + configure_logging(log_path : Path, logger_name : str = "api") : logging.Logger
+  }
+
   class SystemClock {
     - offset : timedelta
     + __init__(start_at : datetime | None) : None
@@ -165,7 +186,8 @@ HttpOrderingClient .up.|> OrderingClient
 SystemClock .up.|> Clock
 
 note right of courier_router
-  No rules here. It maps refusals to HTTP:
+  No rules here. Gets its service with Depends().
+  error_handlers maps refusals to HTTP:
   wrong id or PIN 400, not found 404, broken
   rule 409, ServiceUnavailableError 503.
 end note

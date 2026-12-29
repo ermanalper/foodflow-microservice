@@ -43,7 +43,7 @@ class CustomerController:
         for r in restaurants:
             print(
                 f"{r['id']:<4} {r['name']:<20} {r['cuisine']:<12} {r['district']:<12} "
-                f"min. {Decimal(r['min_basket']):>7.2f} TRY  {'OPEN' if r['is_open'] else 'CLOSED'}"
+                f"min. {Decimal(r['min_basket']):>7.2f} TL  {'OPEN' if r['is_open'] else 'CLOSED'}"
             )
 
     def show_menu(self, restaurant_id: str) -> None:
@@ -56,7 +56,7 @@ class CustomerController:
             print(f"\n[{category}]")
             for item in items:
                 unavailable = "" if item["available"] else "  UNAVAILABLE"
-                print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TRY{unavailable}")
+                print(f"  {item['id']:<7} {item['name']:<24} {Decimal(item['price']):>8.2f} TL{unavailable}")
 
     def show_cart(self) -> None:
         cart = self._ordering.get_cart(self._session.require(Role.CUSTOMER))
@@ -67,10 +67,10 @@ class CustomerController:
         for line in cart["lines"]:
             print(
                 f"  {line['item_id']:<7} {line['name']:<24} {line['quantity']:>2} x {Decimal(line['price']):>8.2f} "
-                f"= {Decimal(line['line_total']):>9.2f} TRY"
+                f"= {Decimal(line['line_total']):>9.2f} TL"
             )
         for label, amount in (("Subtotal", "subtotal"), ("Delivery fee", "delivery_fee"), ("Total", "total")):
-            print(f"  {label:<48} {Decimal(cart[amount]):>9.2f} TRY")
+            print(f"  {label:<48} {Decimal(cart[amount]):>9.2f} TL")
 
     def add_item(self, item_id: str, quantity: str) -> None:
         email = self._session.require(Role.CUSTOMER)
@@ -80,7 +80,7 @@ class CustomerController:
         restaurant_id = item_id.split("-")[0]  # R01-05 is an item of R01
         cart = self._ordering.add_to_cart(email, restaurant_id, item_id, count)
         name = next(line["name"] for line in cart["lines"] if line["item_id"] == item_id)
-        print(f"Added {count} x {name}. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+        print(f"Added {count} x {name}. Cart subtotal: {Decimal(cart['subtotal']):.2f} TL")
 
     def change_quantity(self, item_id: str, quantity: str) -> None:
         email = self._session.require(Role.CUSTOMER)
@@ -88,11 +88,11 @@ class CustomerController:
         if count is None:
             return
         cart = self._ordering.change_quantity(email, item_id, count)
-        print(f"Quantity updated. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+        print(f"Quantity updated. Cart subtotal: {Decimal(cart['subtotal']):.2f} TL")
 
     def remove_item(self, item_id: str) -> None:
         cart = self._ordering.remove_from_cart(self._session.require(Role.CUSTOMER), item_id)
-        print(f"Item removed. Cart subtotal: {Decimal(cart['subtotal']):.2f} TRY")
+        print(f"Item removed. Cart subtotal: {Decimal(cart['subtotal']):.2f} TL")
 
     def clear_cart(self) -> None:
         self._ordering.clear_cart(self._session.require(Role.CUSTOMER))
@@ -106,10 +106,10 @@ class CustomerController:
         for line in order["lines"]:
             print(
                 f"  {line['item_id']:<7} {line['name']:<24} {line['quantity']:>2} x {Decimal(line['price']):>8.2f} "
-                f"= {Decimal(line['line_total']):>9.2f} TRY"
+                f"= {Decimal(line['line_total']):>9.2f} TL"
             )
         for label, amount in (("Subtotal", "subtotal"), ("Delivery fee", "delivery_fee"), ("Total", "total")):
-            print(f"  {label:<48} {Decimal(order[amount]):>9.2f} TRY")
+            print(f"  {label:<48} {Decimal(order[amount]):>9.2f} TL")
         print(f"Payment: {order['payment_method']}")
         print(f"Status: {order['status']}")
 
@@ -127,9 +127,9 @@ class CustomerController:
             print(f"\nOrder: {order['order_number']}")
             print(f"Restaurant: {order['restaurant_name']}")
             print(f"Status: {order['status']}")
-            print(f"Subtotal: {Decimal(order['subtotal']):.2f} TRY")
-            print(f"Delivery fee: {Decimal(order['delivery_fee']):.2f} TRY")
-            print(f"Total: {Decimal(order['total']):.2f} TRY")
+            print(f"Subtotal: {Decimal(order['subtotal']):.2f} TL")
+            print(f"Delivery fee: {Decimal(order['delivery_fee']):.2f} TL")
+            print(f"Total: {Decimal(order['total']):.2f} TL")
 
             courier_name = order["courier_name"]
             courier_id = order["courier_id"]

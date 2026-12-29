@@ -7,6 +7,7 @@ from domain.opening_interval import OpeningInterval
 from domain.restaurant_owner_role import RestaurantOwnerRole
 
 
+# GRASP Information Expert (BR-10) & Creator: knows its opening hours and creates its MenuItems.
 class Restaurant:
     def __init__(
         self,

@@ -8,6 +8,7 @@ from domain.repositories.job_queue_repository import JobQueueRepository
 from infrastructure.dal.delivery_job_mapping import job_to_dict, to_job
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements JobQueueRepository with hand-written JSON mapping.
 class JsonJobQueueRepository(JobQueueRepository):
     def __init__(self, path: Path) -> None:
         self._path = path

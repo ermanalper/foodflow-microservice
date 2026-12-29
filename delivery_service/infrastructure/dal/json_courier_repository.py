@@ -9,6 +9,7 @@ from domain.repositories.courier_repository import CourierRepository
 from infrastructure.dal.delivery_job_mapping import job_to_dict, to_job
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements CourierRepository with hand-written JSON mapping.
 # Reads the state file on every call, so a courier that was changed but not saved is simply lost.
 class JsonCourierRepository(CourierRepository):
     def __init__(self, seed_path: Path, state_path: Path) -> None:

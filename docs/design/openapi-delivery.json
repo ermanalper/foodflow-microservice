@@ -1,0 +1,535 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FoodFlow Delivery",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/couriers/login": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Login",
+        "operationId": "login_couriers_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{courier_id}/online": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Go Online",
+        "operationId": "go_online_couriers__courier_id__online_post",
+        "parameters": [
+          {
+            "name": "courier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Courier Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{courier_id}/offline": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Go Offline",
+        "operationId": "go_offline_couriers__courier_id__offline_post",
+        "parameters": [
+          {
+            "name": "courier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Courier Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{courier_id}/pickup/{order_number}": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Pick Up",
+        "operationId": "pick_up_couriers__courier_id__pickup__order_number__post",
+        "parameters": [
+          {
+            "name": "courier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Courier Id"
+            }
+          },
+          {
+            "name": "order_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{courier_id}/deliver/{order_number}": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Deliver",
+        "operationId": "deliver_couriers__courier_id__deliver__order_number__post",
+        "parameters": [
+          {
+            "name": "courier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Courier Id"
+            }
+          },
+          {
+            "name": "order_number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assignments": {
+      "post": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "Assign",
+        "operationId": "assign_assignments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/couriers/{courier_id}/job": {
+      "get": {
+        "tags": [
+          "couriers"
+        ],
+        "summary": "View Job",
+        "operationId": "view_job_couriers__courier_id__job_get",
+        "parameters": [
+          {
+            "name": "courier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Courier Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/JobResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response View Job Couriers  Courier Id  Job Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AssignmentRequest": {
+        "properties": {
+          "order_number": {
+            "type": "integer",
+            "title": "Order Number"
+          },
+          "restaurant_name": {
+            "type": "string",
+            "title": "Restaurant Name"
+          },
+          "restaurant_district": {
+            "type": "string",
+            "title": "Restaurant District"
+          },
+          "delivery_district": {
+            "type": "string",
+            "title": "Delivery District"
+          },
+          "delivery_street": {
+            "type": "string",
+            "title": "Delivery Street"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_number",
+          "restaurant_name",
+          "restaurant_district",
+          "delivery_district",
+          "delivery_street"
+        ],
+        "title": "AssignmentRequest"
+      },
+      "AssignmentResponse": {
+        "properties": {
+          "courier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Id"
+          },
+          "courier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "courier_id",
+          "courier_name"
+        ],
+        "title": "AssignmentResponse"
+      },
+      "CourierLoginRequest": {
+        "properties": {
+          "courier_id": {
+            "type": "string",
+            "title": "Courier Id"
+          },
+          "pin": {
+            "type": "string",
+            "title": "Pin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "courier_id",
+          "pin"
+        ],
+        "title": "CourierLoginRequest"
+      },
+      "CourierResponse": {
+        "properties": {
+          "courier_id": {
+            "type": "string",
+            "title": "Courier Id"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "active_order_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Order Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "courier_id",
+          "online",
+          "district",
+          "active_order_number"
+        ],
+        "title": "CourierResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobResponse": {
+        "properties": {
+          "order_number": {
+            "type": "integer",
+            "title": "Order Number"
+          },
+          "order_status": {
+            "type": "string",
+            "title": "Order Status"
+          },
+          "restaurant_name": {
+            "type": "string",
+            "title": "Restaurant Name"
+          },
+          "delivery_district": {
+            "type": "string",
+            "title": "Delivery District"
+          },
+          "delivery_street": {
+            "type": "string",
+            "title": "Delivery Street"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_number",
+          "order_status",
+          "restaurant_name",
+          "delivery_district",
+          "delivery_street"
+        ],
+        "title": "JobResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

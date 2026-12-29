@@ -67,7 +67,7 @@ class FakeOrderService(OrderService):
 
     def accept(self, restaurant_id, order_number, prep_minutes):
         order = self.place_order("ayse@example.com")
-        order.accept(prep_minutes, datetime.now())
+        order.accept(prep_minutes, datetime(2026, 11, 20, 21, 30))
         return order
 
     def reject(self, restaurant_id, order_number, reason):
@@ -77,7 +77,7 @@ class FakeOrderService(OrderService):
 
     def mark_ready(self, restaurant_id, order_number):
         order = self.place_order("ayse@example.com")
-        order.accept(25, datetime.now())
+        order.accept(25, datetime(2026, 11, 20, 21, 30))
         order.mark_ready()
         return order
 
@@ -88,7 +88,7 @@ class FakeOrderService(OrderService):
 
     def assign_courier(self, order_number, courier):
         order = self.place_order("ayse@example.com")
-        order.accept(25, datetime.now())
+        order.accept(25, datetime(2026, 11, 20, 21, 30))
         order.assign_courier(courier)
         return order
 

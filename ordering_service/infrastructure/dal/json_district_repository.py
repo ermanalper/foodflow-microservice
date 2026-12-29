@@ -6,6 +6,7 @@ from domain.errors import PersistenceError
 from domain.repositories.district_repository import DistrictRepository
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements DistrictRepository with hand-written JSON mapping.
 class JsonDistrictRepository(DistrictRepository):
     def __init__(self, path: Path) -> None:
         self._path = path

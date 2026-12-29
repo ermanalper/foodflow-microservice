@@ -14,6 +14,7 @@ from domain.errors import (
     InvalidStatusTransitionError,
 )
 
+# GRASP Information Expert: owns every order status transition (BR-13, BR-14) and price snapshot (BR-7).
 class Order:
     # the parameters after payment_method are for restoring a saved order
     def __init__(

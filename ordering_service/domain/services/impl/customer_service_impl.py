@@ -15,6 +15,7 @@ from domain.restaurant_info import RestaurantInfo
 from domain.services.interfaces.customer_service import CustomerService
 
 
+# GRASP Controller (UC1, UC5); SOLID DIP: depends on repository, CatalogClient, and Clock interfaces.
 class CustomerServiceImpl(CustomerService):
     def __init__(
         self, customers: CustomerRepository, catalog: CatalogClient, districts: DistrictMap, clock: Clock

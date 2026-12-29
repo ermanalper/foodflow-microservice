@@ -21,6 +21,7 @@ FIRST_ORDER_NUMBER = 1001
 PAYMENT_METHODS: dict[str, PaymentMethod] = {method.display_name(): method for method in [CashPayment()]}
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements OrderRepository with hand-written JSON mapping.
 # Reads the file on every call, so an order that was changed but not saved is simply lost.
 class JsonOrderRepository(OrderRepository):
     def __init__(self, path: Path) -> None:

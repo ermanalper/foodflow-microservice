@@ -11,6 +11,7 @@ from domain.errors import DomainError, PersistenceError
 from domain.repositories.customer_repository import CustomerRepository
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements CustomerRepository with hand-written JSON mapping.
 # Reads the file on every call, so a customer that was changed but not saved is simply lost.
 class JsonCustomerRepository(CustomerRepository):
     def __init__(self, path: Path) -> None:

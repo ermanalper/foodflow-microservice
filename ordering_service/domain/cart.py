@@ -17,6 +17,7 @@ from domain.order_line import OrderLine
 from domain.restaurant_info import RestaurantInfo
 
 
+# GRASP Information Expert: enforces single-restaurant, availability, and minimum-basket cart rules.
 class Cart:
     # the parameters are for restoring a saved cart
     def __init__(self, restaurant_id: str | None = None, lines: Sequence[CartLine] = ()) -> None:

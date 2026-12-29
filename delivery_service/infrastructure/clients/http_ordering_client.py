@@ -4,6 +4,7 @@ from domain.clients.ordering_client import OrderingClient
 from domain.errors import OrderStatusError, ServiceUnavailableError
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements OrderingClient over HTTP with timeouts.
 class HttpOrderingClient(OrderingClient):
     def __init__(self, base_url: str, timeout: float) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)

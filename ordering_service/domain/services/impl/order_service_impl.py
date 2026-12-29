@@ -11,6 +11,7 @@ from domain.clients.delivery_client import DeliveryClient
 from domain.errors import OrderNotFoundError
 from domain.order_status import OrderStatus
 
+# GRASP Controller (UC6, UC9, UC10, UC13, UC14); SOLID DIP: depends on repository and client interfaces.
 class OrderServiceImpl(OrderService):
     def __init__(
         self,
