@@ -37,6 +37,12 @@ class FakeOrderingClient(OrderingClient):
     def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
         pass
 
+    def mark_picked_up(self, order_number: int) -> None:
+        pass
+
+    def mark_delivered(self, order_number: int) -> None:
+        pass
+
 
 @pytest.fixture
 def log_file(tmp_path: Path) -> Iterator[Path]:

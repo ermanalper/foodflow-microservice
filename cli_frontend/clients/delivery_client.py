@@ -17,3 +17,9 @@ class DeliveryClient(ServiceClient):
 
     def go_offline(self, courier_id: str) -> dict[str, Any]:
         return self._request("POST", f"/couriers/{quote(courier_id, safe='')}/offline")
+
+    def pick_up(self, courier_id: str, order_number: int) -> dict[str, Any]:
+        return self._request("POST", f"/couriers/{quote(courier_id, safe='')}/pickup/{order_number}")
+
+    def deliver(self, courier_id: str, order_number: int) -> dict[str, Any]:
+        return self._request("POST", f"/couriers/{quote(courier_id, safe='')}/deliver/{order_number}")

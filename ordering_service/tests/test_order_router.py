@@ -92,6 +92,16 @@ class FakeOrderService(OrderService):
         order.assign_courier(courier)
         return order
 
+    def pick_up(self, order_number):
+        order = self.mark_ready("R01", order_number)
+        order.pick_up()
+        return order
+
+    def deliver(self, order_number):
+        order = self.pick_up(order_number)
+        order.deliver()
+        return order
+
 @pytest.fixture
 def service() -> FakeOrderService:
     return FakeOrderService()
@@ -253,3 +263,11 @@ def test_delivery_assigns_a_courier(client):
     assert response.status_code == 200
     assert response.json()["courier_id"] == "C01"
     assert response.json()["courier_name"] == "Ahmet Şimşek"
+
+
+@pytest.mark.parametrize("path, status", [("picked-up", "PICKED_UP"), ("delivered", "DELIVERED")])
+def test_delivery_changes_the_status(client, path, status):
+    response = client.post(f"/orders/1001/{path}")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == status

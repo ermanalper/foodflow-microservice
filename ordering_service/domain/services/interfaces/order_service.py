@@ -43,3 +43,9 @@ class OrderService(Protocol):
     def assign_courier(
             self, order_number: int, courier: CourierInfo
     ) -> Order: ...
+
+    @abstractmethod
+    def pick_up(self, order_number: int) -> Order: ...
+
+    @abstractmethod
+    def deliver(self, order_number: int) -> Order: ...

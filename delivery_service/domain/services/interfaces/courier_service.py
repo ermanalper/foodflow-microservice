@@ -23,3 +23,9 @@ class CourierService(Protocol):
         delivery_district: str,
         delivery_street: str,
     ) -> Courier | None: ...
+
+    @abstractmethod
+    def pick_up(self, courier_id: str, order_number: int) -> Courier: ...
+
+    @abstractmethod
+    def deliver(self, courier_id: str, order_number: int) -> Courier: ...

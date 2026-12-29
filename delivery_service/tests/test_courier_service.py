@@ -12,7 +12,7 @@ from domain.clock import Clock
 from domain.courier import Courier
 from domain.courier_dispatcher import CourierDispatcher
 from domain.district_map import DistrictMap
-from domain.errors import DomainError, OrderStatusError, ServiceUnavailableError
+from domain.errors import DomainError, NotAssignedCourierError, OrderStatusError, ServiceUnavailableError
 from domain.repositories.courier_repository import CourierRepository
 from domain.repositories.job_queue_repository import JobQueueRepository
 from domain.services.impl.courier_service_impl import CourierServiceImpl
@@ -27,6 +27,17 @@ class FakeOrderingClient(OrderingClient):
     def __init__(self) -> None:
         self.assigned: list[tuple[int, str, str]] = []
         self.errors: dict[int, DomainError] = {}
+        self.statuses: list[tuple[int, str]] = []
+
+    def mark_picked_up(self, order_number: int) -> None:
+        if order_number in self.errors:
+            raise self.errors[order_number]
+        self.statuses.append((order_number, "PICKED_UP"))
+
+    def mark_delivered(self, order_number: int) -> None:
+        if order_number in self.errors:
+            raise self.errors[order_number]
+        self.statuses.append((order_number, "DELIVERED"))
 
     def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
         if order_number in self.errors:
@@ -157,3 +168,74 @@ def test_refused_order_does_not_block_the_next_one(
 
     assert job_of(service.go_online("C01")) == 1002
     assert waiting(queue) == [1001]
+
+
+def test_courier_picks_up_and_delivers_the_order(
+    service: CourierService, couriers: CourierRepository, ordering: FakeOrderingClient
+) -> None:  # UC12
+    service.go_online("C01")
+    assign(service, 1001)
+
+    assert job_of(service.pick_up("C01", 1001)) == 1001
+    delivered = service.deliver("C01", 1001)
+
+    assert ordering.statuses == [(1001, "PICKED_UP"), (1001, "DELIVERED")]
+    assert job_of(delivered) is None
+    saved = couriers.get("C01")
+    assert saved is not None
+    assert (saved.current_district, saved.online, job_of(saved)) == ("Üsküdar", True, None)
+
+
+def test_another_courier_is_refused_and_ordering_is_not_asked(
+    service: CourierService, couriers: CourierRepository, ordering: FakeOrderingClient
+) -> None:  # BR-16
+    service.go_online("C01")
+    service.go_online("C02")
+    assign(service, 1001)
+
+    for action in (service.pick_up, service.deliver):
+        with pytest.raises(NotAssignedCourierError):
+            action("C02", 1001)
+    assert ordering.statuses == []
+    assert job_of(couriers.get("C01")) == 1001
+
+
+@pytest.mark.parametrize("error", [OrderStatusError("not picked up"), ServiceUnavailableError("no answer")])
+def test_courier_keeps_the_job_if_ordering_refuses_or_does_not_answer(
+    service: CourierService, couriers: CourierRepository, ordering: FakeOrderingClient, error: DomainError
+) -> None:  # CO19, CO20
+    service.go_online("C01")
+    assign(service, 1001)
+    ordering.errors[1001] = error
+
+    for action in (service.pick_up, service.deliver):
+        with pytest.raises(type(error)):
+            action("C01", 1001)
+
+    courier = couriers.get("C01")
+    assert job_of(courier) == 1001
+    assert courier is not None and courier.current_district == "Kadıköy"
+
+
+def test_after_a_delivery_the_oldest_waiting_order_is_assigned(
+    service: CourierService, queue: JobQueueRepository, ordering: FakeOrderingClient
+) -> None:  # BR-15
+    service.go_online("C01")
+    for number in (1001, 1002, 1003):
+        assign(service, number)
+
+    assert job_of(service.deliver("C01", 1001)) == 1002
+    assert ordering.assigned == [(1002, "C01", "Ahmet Şimşek")]
+    assert waiting(queue) == [1003]
+
+
+def test_delivery_succeeds_even_if_the_next_order_cannot_be_assigned(
+    service: CourierService, queue: JobQueueRepository, ordering: FakeOrderingClient
+) -> None:  # CO20
+    service.go_online("C01")
+    assign(service, 1001)
+    assign(service, 1002)
+    ordering.errors[1002] = ServiceUnavailableError("no answer")
+
+    assert job_of(service.deliver("C01", 1001)) is None
+    assert waiting(queue) == [1002]

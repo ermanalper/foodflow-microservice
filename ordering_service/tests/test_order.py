@@ -135,3 +135,26 @@ def test_accepted_order_cannot_be_cancelled():
 
     with pytest.raises(InvalidStatusTransitionError):
         order.cancel()
+
+
+def test_ready_order_is_picked_up_and_delivered():  # BR-14
+    order = make_order(LINES)
+    order.accept(25, datetime.now())
+    order.mark_ready()
+
+    order.pick_up()
+    assert order.status is OrderStatus.PICKED_UP
+    order.deliver()
+    assert order.status is OrderStatus.DELIVERED
+
+
+def test_order_is_not_picked_up_before_ready_or_delivered_before_pick_up():  # BR-14
+    order = make_order(LINES)
+    order.accept(25, datetime.now())
+
+    with pytest.raises(InvalidStatusTransitionError):
+        order.pick_up()
+    order.mark_ready()
+    with pytest.raises(InvalidStatusTransitionError):
+        order.deliver()
+    assert order.status is OrderStatus.READY

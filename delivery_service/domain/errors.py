@@ -16,6 +16,10 @@ class CourierHasActiveJobError(DomainError):
     pass
 
 
+class NotAssignedCourierError(DomainError):
+    pass
+
+
 class OrderStatusError(DomainError):
     pass
 

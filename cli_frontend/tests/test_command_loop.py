@@ -190,6 +190,16 @@ class FakeDeliveryClient(DeliveryClient):
         self.actions.append(("offline", courier_id))
         return {"online": False, "district": "Kadıköy", "active_order_number": None}
 
+    def pick_up(self, courier_id: str, order_number: int) -> dict[str, Any]:
+        if order_number != 1001:
+            raise ServiceError(f"Order {order_number} is not assigned to you.")
+        self.actions.append(("pick-up", courier_id))
+        return {"online": True, "district": "Kadıköy", "active_order_number": order_number}
+
+    def deliver(self, courier_id: str, order_number: int) -> dict[str, Any]:
+        self.actions.append(("deliver", courier_id))
+        return {"online": True, "district": "Üsküdar", "active_order_number": 1002}
+
 
 @pytest.fixture
 def catalog() -> FakeCatalogClient:
@@ -275,7 +285,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
             "set-availability", "list-orders", "accept",
             "reject", "mark-ready", "ready", "logout"
         }),
-        (Role.COURIER, {"online", "offline", "logout"}),
+        (Role.COURIER, {"online", "offline", "pick-up", "deliver", "logout"}),
     ],
 )
 def test_each_role_has_only_its_own_commands(
@@ -305,6 +315,8 @@ def test_each_role_has_only_its_own_commands(
         "courier-login",
         "online",
         "offline",
+        "pick-up",
+        "deliver",
     ):
         session.log_out()
         if role is not None:
@@ -651,3 +663,24 @@ def test_courier_with_a_job_sees_it_and_cannot_go_offline(run: Run, delivery: Fa
     assert "Your current order: 1001" in printed
     assert "You cannot go offline before you deliver order 1001." in printed
     assert "You are offline." not in printed
+
+
+def test_courier_picks_up_delivers_and_sees_the_next_order(run: Run, delivery: FakeDeliveryClient) -> None:  # UC12
+    printed = run("courier-login C01 1111", "pick-up 1001", "deliver 1001")
+
+    assert "Order 1001: PICKED_UP" in printed
+    assert "Order 1001: DELIVERED" in printed
+    assert "You are now in Üsküdar." in printed
+    assert "Your current order: 1002" in printed
+    assert delivery.actions == [("pick-up", "C01"), ("deliver", "C01")]
+
+
+def test_refused_or_wrong_pick_up_shows_the_reason(run: Run, delivery: FakeDeliveryClient) -> None:  # BR-9, BR-16
+    printed = run("courier-login C01 1111", "pick-up 1002", "pick-up abc", "pick-up", "deliver")
+
+    assert "Order 1002 is not assigned to you." in printed
+    assert "PICKED_UP" not in printed
+    assert "Order number must be an integer." in printed
+    assert "Usage: pick-up <orderNo>" in printed
+    assert "Usage: deliver <orderNo>" in printed
+    assert delivery.actions == []

@@ -129,14 +129,36 @@ class OrderServiceImpl(OrderService):
     def assign_courier(
             self, order_number: int, courier: CourierInfo
     ) -> Order:
+        order = self._get_order(order_number)
+
+        order.assign_courier(courier)
+        self._orders.save(order)
+
+        return order
+
+    # pick_up and deliver: Delivery has already checked the courier (BR-16)
+    def pick_up(self, order_number: int) -> Order:
+        order = self._get_order(order_number)
+
+        order.pick_up()
+        self._orders.save(order)
+
+        return order
+
+    def deliver(self, order_number: int) -> Order:
+        order = self._get_order(order_number)
+
+        order.deliver()
+        self._orders.save(order)
+
+        return order
+
+    def _get_order(self, order_number: int) -> Order:
         order = self._orders.get(order_number)
 
         if order is None:
             raise OrderNotFoundError(
                 f"Order {order_number} is not found."
             )
-
-        order.assign_courier(courier)
-        self._orders.save(order)
 
         return order
