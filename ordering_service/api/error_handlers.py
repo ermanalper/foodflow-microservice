@@ -43,7 +43,9 @@ STATUS_CODES: dict[type[DomainError], int] = {
 def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     def refuse(request: Request, error: DomainError) -> JSONResponse:
-        return JSONResponse({"detail": error.message}, STATUS_CODES.get(type(error), 409))
+        status_code = STATUS_CODES.get(type(error), 409)
+        logger.warning("Refused %s %s (%d): %s", request.method, request.url.path, status_code, error.message)
+        return JSONResponse({"detail": error.message}, status_code)
 
     # the message has the file path, so it goes to the log and not to the user
     @app.exception_handler(PersistenceError)
@@ -55,4 +57,6 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     def invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
         problems = [f"{'.'.join(str(part) for part in e['loc'][1:])}: {e['msg']}" for e in error.errors()]
-        return JSONResponse({"detail": "; ".join(problems)}, 400)
+        detail = "; ".join(problems)
+        logger.warning("Refused %s %s (400): %s", request.method, request.url.path, detail)
+        return JSONResponse({"detail": detail}, 400)
