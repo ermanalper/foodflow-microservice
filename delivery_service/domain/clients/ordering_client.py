@@ -11,3 +11,6 @@ class OrderingClient(Protocol):
 
     @abstractmethod
     def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None: ...
+
+    @abstractmethod
+    def get_order_status(self, order_number: int) -> str: ...

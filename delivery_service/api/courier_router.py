@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from api.schemas.assignment import AssignmentRequest, AssignmentResponse
-from api.schemas.courier import CourierLoginRequest, CourierResponse
+from api.schemas.courier import CourierLoginRequest, CourierResponse, JobResponse
 from dependencies import get_courier_service
 from domain.courier import Courier
 from domain.services.interfaces.courier_service import CourierService
@@ -53,6 +53,23 @@ def assign(request: AssignmentRequest, service: CourierService = Depends(get_cou
         return AssignmentResponse(courier_id=None, courier_name=None)
     return AssignmentResponse(courier_id=courier.id, courier_name=courier.name)
 
+@router.get("/couriers/{courier_id}/job")
+def view_job(
+        courier_id: str,
+        service: CourierService = Depends(get_courier_service)
+) -> JobResponse | None:
+    current = service.view_job(courier_id)
+
+    if current is None:
+        return None
+
+    return JobResponse(
+        order_number=current.job.order_number,
+        order_status=current.order_status,
+        restaurant_name=current.job.restaurant_name,
+        delivery_district=current.job.delivery_district,
+        delivery_street=current.job.delivery_street,
+    )
 
 def _to_response(courier: Courier) -> CourierResponse:
     return CourierResponse(

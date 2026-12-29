@@ -380,3 +380,17 @@ def test_unknown_order_cannot_be_picked_up_or_delivered(service):
     for change in (service.pick_up, service.deliver):
         with pytest.raises(OrderNotFoundError):
             change(9999)
+
+def test_get_order(service, customers):
+    save_customer(customers, 2)
+    order = service.place_order(EMAIL)
+
+    result = service.get_order(order.order_number)
+
+    assert result.order_number == order.order_number
+    assert result.status is OrderStatus.PLACED
+
+
+def test_get_unknown_order(service):
+    with pytest.raises(OrderNotFoundError):
+        service.get_order(9999)

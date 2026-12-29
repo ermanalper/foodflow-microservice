@@ -11,3 +11,10 @@ class CourierResponse(BaseModel):
     online: bool
     district: str
     active_order_number: int | None
+
+class JobResponse(BaseModel):
+    order_number: int
+    order_status: str
+    restaurant_name: str
+    delivery_district: str
+    delivery_street: str

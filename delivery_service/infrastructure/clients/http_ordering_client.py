@@ -8,6 +8,23 @@ class HttpOrderingClient(OrderingClient):
     def __init__(self, base_url: str, timeout: float) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
+    def get_order_status(self, order_number: int) -> str:
+        try:
+            response = self._http.get(f"/orders/{order_number}")
+            response.raise_for_status()
+
+            status = response.json()["status"]
+
+            if not isinstance(status, str) or not status:
+                raise ValueError("Invalid order status")
+
+            return status
+
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+            raise ServiceUnavailableError(
+                "The ordering service is not available now. Please try again later."
+            ) from error
+
     def mark_picked_up(self, order_number: int) -> None:
         self._post(f"/orders/{order_number}/picked-up")
 

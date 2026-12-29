@@ -58,3 +58,35 @@ def test_no_answer(failure: httpx.RequestError) -> None:
 
     with pytest.raises(ServiceUnavailableError):
         client_with(answer).assign_courier(1001, "C01", "Ahmet Şimşek")
+
+def test_get_order_status():
+    def answer(request):
+        assert request.method == "GET"
+        assert request.url.path == "/orders/1001"
+
+        return httpx.Response(
+            200, json={"status": "READY"}
+        )
+
+    assert client_with(answer).get_order_status(1001) == "READY"
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(503),
+    httpx.Response(404),
+    httpx.Response(200, json={}),
+    httpx.Response(200, json={"status": 123}),
+])
+def test_get_order_status_invalid_response(response):
+    client = client_with(lambda request: response)
+
+    with pytest.raises(ServiceUnavailableError):
+        client.get_order_status(1001)
+
+
+def test_get_order_status_connection_failure():
+    def answer(request):
+        raise httpx.ConnectError("refused")
+
+    with pytest.raises(ServiceUnavailableError):
+        client_with(answer).get_order_status(1001)

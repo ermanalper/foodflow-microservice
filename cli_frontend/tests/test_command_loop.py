@@ -200,6 +200,19 @@ class FakeDeliveryClient(DeliveryClient):
         self.actions.append(("deliver", courier_id))
         return {"online": True, "district": "Üsküdar", "active_order_number": 1002}
 
+    def get_job(self, courier_id: str) -> dict[str, Any] | None:
+        self.actions.append(("job", courier_id))
+
+        if self.active_order_number is None:
+            return None
+
+        return {
+            "order_number": self.active_order_number,
+            "order_status": "READY",
+            "restaurant_name": "Kebapçı Mehmet",
+            "delivery_district": "Üsküdar",
+            "delivery_street": "Çarşı Cad. 5",
+        }
 
 @pytest.fixture
 def catalog() -> FakeCatalogClient:
@@ -285,7 +298,7 @@ def test_refused_login_shows_the_message_and_the_client_continues(run: Run, sess
             "set-availability", "list-orders", "accept",
             "reject", "mark-ready", "ready", "logout"
         }),
-        (Role.COURIER, {"online", "offline", "pick-up", "deliver", "logout"}),
+        (Role.COURIER, {"online", "offline", "job", "pick-up", "deliver", "logout"}),
     ],
 )
 def test_each_role_has_only_its_own_commands(
@@ -317,6 +330,7 @@ def test_each_role_has_only_its_own_commands(
         "offline",
         "pick-up",
         "deliver",
+        "job",
     ):
         session.log_out()
         if role is not None:
@@ -684,3 +698,38 @@ def test_refused_or_wrong_pick_up_shows_the_reason(run: Run, delivery: FakeDeliv
     assert "Usage: pick-up <orderNo>" in printed
     assert "Usage: deliver <orderNo>" in printed
     assert delivery.actions == []
+
+def test_courier_views_current_job(run, delivery):
+    delivery.active_order_number = 1001
+
+    printed = run("courier-login C01 1111", "job")
+
+    assert "Order: 1001" in printed
+    assert "Status: READY" in printed
+    assert "Restaurant: Kebapçı Mehmet" in printed
+    assert "Çarşı Cad. 5, Üsküdar" in printed
+    assert delivery.actions == [("job", "C01")]
+
+
+def test_courier_has_no_active_job(run):
+    printed = run("courier-login C01 1111", "job")
+
+    assert "You have no active job." in printed
+
+
+def test_job_command_invalid_arguments(run, delivery):
+    printed = run("courier-login C01 1111", "job 1001")
+
+    assert "Usage: job" in printed
+    assert delivery.actions == []
+
+
+def test_job_service_unavailable(run, monkeypatch):
+    def fail(self, courier_id):
+        raise ServiceError("Service unavailable.")
+
+    monkeypatch.setattr(FakeDeliveryClient, "get_job", fail)
+
+    printed = run("courier-login C01 1111", "job")
+
+    assert "Service unavailable." in printed

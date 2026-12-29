@@ -24,6 +24,22 @@ class CourierController:
         self._delivery.go_offline(self._session.require(Role.COURIER))
         print("You are offline.")
 
+    def show_job(self) -> None:
+        courier_id = self._session.require(Role.COURIER)
+        job = self._delivery.get_job(courier_id)
+
+        if job is None:
+            print("You have no active job.")
+            return
+
+        print(f"Order: {job['order_number']}")
+        print(f"Status: {job['order_status']}")
+        print(f"Restaurant: {job['restaurant_name']}")
+        print(
+            f"Deliver to: {job['delivery_street']}, "
+            f"{job['delivery_district']}"
+        )
+
     def pick_up(self, order_number: str) -> None:
         courier_id = self._session.require(Role.COURIER)
         number = self._to_order_number(order_number)

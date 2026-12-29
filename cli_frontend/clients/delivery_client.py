@@ -23,3 +23,8 @@ class DeliveryClient(ServiceClient):
 
     def deliver(self, courier_id: str, order_number: int) -> dict[str, Any]:
         return self._request("POST", f"/couriers/{quote(courier_id, safe='')}/deliver/{order_number}")
+
+    def get_job(self, courier_id: str) -> dict[str, Any] | None:
+        return self._request(
+            "GET", f"/couriers/{quote(courier_id, safe='')}/job"
+        )

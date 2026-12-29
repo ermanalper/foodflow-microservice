@@ -31,6 +31,13 @@ def list_customer_orders(
     orders = service.list_customer_orders(email)
     return [_to_response(order) for order in orders]
 
+@router.get("/orders/{order_number}")
+def get_order(
+        order_number: int,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    return _to_response(service.get_order(order_number))
+
 @router.post("/orders/{order_number}/accept")
 def accept_order(
         order_number: int,

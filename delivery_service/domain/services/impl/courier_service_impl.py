@@ -14,7 +14,7 @@ from domain.errors import (
 from domain.repositories.courier_repository import CourierRepository
 from domain.repositories.job_queue_repository import JobQueueRepository
 from domain.services.interfaces.courier_service import CourierService
-
+from domain.current_job import CurrentJob
 
 class CourierServiceImpl(CourierService):
     def __init__(
@@ -120,6 +120,18 @@ class CourierServiceImpl(CourierService):
             courier.assign(job)
             self._couriers.save(courier)
             self._queue.remove(job.order_number)
+
+    def view_job(self, courier_id: str) -> CurrentJob | None:
+        courier = self._get_courier(courier_id)
+
+        job = courier.active_job
+
+        if job is None:
+            return None
+
+        status = self._ordering.get_order_status(job.order_number)
+
+        return CurrentJob(job=job, order_status=status)
 
     def _get_courier(self, courier_id: str) -> Courier:
         courier = self._couriers.get(courier_id)

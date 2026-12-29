@@ -43,6 +43,9 @@ class FakeOrderingClient(OrderingClient):
     def mark_delivered(self, order_number: int) -> None:
         pass
 
+    def get_order_status(self, order_number: int) -> str:
+        return "ACCEPTED"
+
 
 @pytest.fixture
 def log_file(tmp_path: Path) -> Iterator[Path]:

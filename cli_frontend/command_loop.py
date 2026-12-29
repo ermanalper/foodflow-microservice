@@ -35,6 +35,7 @@ CANCEL = ("cancel <orderNo>", "Cancel an order")
 COURIER_LOGIN = ("courier-login <courierId> <pin>", "Login as a courier")
 ONLINE = ("online", "Start taking orders")
 OFFLINE = ("offline", "Stop taking orders")
+JOB = ("job", "Show your current job")
 PICK_UP = ("pick-up <orderNo>", "Pick up a ready order")
 DELIVER = ("deliver <orderNo>", "Deliver the picked up order")
 # docs/design/cli.md: usage and description of the commands on each screen; None is the start screen.
@@ -73,7 +74,7 @@ SCREENS: dict[Role | None, list[tuple[str, str]]] = {
         READY,
         LOGOUT
     ],
-    Role.COURIER: [ONLINE, OFFLINE, PICK_UP, DELIVER, LOGOUT],
+    Role.COURIER: [ONLINE, OFFLINE, JOB, PICK_UP, DELIVER, LOGOUT],
 }
 EVERY_SCREEN = [
     ("whoami", "Show who is logged in"),
@@ -206,6 +207,11 @@ class CommandLoop:
                         print(f"Usage: {OFFLINE[0]}")
                     else:
                         self._courier.go_offline()
+                case "job":
+                    if args:
+                        print(f"Usage: {JOB[0]}")
+                    else:
+                        self._courier.show_job()
                 case "pick-up":
                     if len(args) == 1:
                         self._courier.pick_up(args[0])
