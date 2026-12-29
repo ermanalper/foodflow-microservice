@@ -44,6 +44,15 @@ class FakeOrderingClient(OrderingClient):
             raise self.errors[order_number]
         self.assigned.append((order_number, courier_id, courier_name))
 
+    def get_order_status(self, order_number: int) -> str:
+        if order_number in self.errors:
+            raise self.errors[order_number]
+
+        for number, status in reversed(self.statuses):
+            if number == order_number:
+                return status
+
+        return "ACCEPTED"
 
 # One minute later at every call, so the order of the jobs is known
 class TickingClock(Clock):
@@ -239,3 +248,33 @@ def test_delivery_succeeds_even_if_the_next_order_cannot_be_assigned(
 
     assert job_of(service.deliver("C01", 1001)) is None
     assert waiting(queue) == [1002]
+
+def test_view_job_without_assignment(service):
+    assert service.view_job("C01") is None
+
+
+def test_view_current_job(service):
+    service.go_online("C01")
+    assign(service, 1001)
+
+    current = service.view_job("C01")
+
+    assert current is not None
+    assert current.job.order_number == 1001
+    assert current.job.restaurant_name == "Kebapçı Mehmet"
+    assert current.job.delivery_district == "Üsküdar"
+    assert current.order_status == "ACCEPTED"
+
+    service.pick_up("C01", 1001)
+
+    assert service.view_job("C01").order_status == "PICKED_UP"
+
+
+def test_view_job_when_ordering_is_unavailable(service, ordering):
+    service.go_online("C01")
+    assign(service, 1001)
+
+    ordering.errors[1001] = ServiceUnavailableError("no answer")
+
+    with pytest.raises(ServiceUnavailableError):
+        service.view_job("C01")

@@ -162,3 +162,6 @@ class OrderServiceImpl(OrderService):
             )
 
         return order
+
+    def get_order(self, order_number: int) -> Order:
+        return self._get_order(order_number)

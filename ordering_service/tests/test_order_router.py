@@ -102,6 +102,18 @@ class FakeOrderService(OrderService):
         order.deliver()
         return order
 
+    def get_order(self, order_number: int) -> Order:
+        if self.error is not None:
+            raise self.error
+
+        for order in self.listed_orders:
+            if order.order_number == order_number:
+                return order
+
+        raise OrderNotFoundError(
+            f"Order {order_number} is not found."
+        )
+
 @pytest.fixture
 def service() -> FakeOrderService:
     return FakeOrderService()
@@ -271,3 +283,20 @@ def test_delivery_changes_the_status(client, path, status):
 
     assert response.status_code == 200
     assert response.json()["status"] == status
+
+def test_get_order(client, service):
+    service.listed_orders = [
+        service.place_order("ayse@example.com")
+    ]
+
+    response = client.get("/orders/1001")
+
+    assert response.status_code == 200
+    assert response.json()["order_number"] == 1001
+    assert response.json()["status"] == "PLACED"
+
+
+def test_get_order_not_found(client):
+    response = client.get("/orders/9999")
+
+    assert response.status_code == 404

@@ -43,6 +43,9 @@ class FakeOrderingClient(OrderingClient):
     def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
         pass
 
+    def get_order_status(self, order_number: int) -> str:
+        return "ACCEPTED"
+
 
 @pytest.fixture
 def couriers(tmp_path: Path) -> CourierRepository:
@@ -158,3 +161,47 @@ def test_deliver_is_unavailable_if_ordering_does_not_answer(client: TestClient) 
     client.post("/assignments", json=ASSIGNMENT)
 
     assert client.post("/couriers/C01/deliver/1001").status_code == 503
+
+def test_view_job_without_assignment(client):
+    response = client.get("/couriers/C01/job")
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_view_current_job(client):
+    client.post("/couriers/C01/online")
+    client.post("/assignments", json=ASSIGNMENT)
+
+    response = client.get("/couriers/C01/job")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "order_number": 1001,
+        "order_status": "ACCEPTED",
+        "restaurant_name": "Kebapçı Mehmet",
+        "delivery_district": "Üsküdar",
+        "delivery_street": "Çarşı Cad. 5",
+    }
+
+
+def test_view_job_unknown_courier(client):
+    response = client.get("/couriers/C99/job")
+
+    assert response.status_code == 404
+
+
+def test_view_job_ordering_unavailable(client, monkeypatch):
+    def fail(self, order_number):
+        raise ServiceUnavailableError("no answer")
+
+    monkeypatch.setattr(
+        FakeOrderingClient, "get_order_status", fail
+    )
+
+    client.post("/couriers/C01/online")
+    client.post("/assignments", json=ASSIGNMENT)
+
+    response = client.get("/couriers/C01/job")
+
+    assert response.status_code == 503

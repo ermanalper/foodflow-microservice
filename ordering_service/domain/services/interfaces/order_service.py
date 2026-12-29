@@ -49,3 +49,6 @@ class OrderService(Protocol):
 
     @abstractmethod
     def deliver(self, order_number: int) -> Order: ...
+
+    @abstractmethod
+    def get_order(self, order_number: int) -> Order: ...

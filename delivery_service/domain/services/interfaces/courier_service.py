@@ -2,7 +2,7 @@ from abc import abstractmethod
 from typing import Protocol
 
 from domain.courier import Courier
-
+from domain.current_job import CurrentJob
 
 class CourierService(Protocol):
     @abstractmethod
@@ -29,3 +29,6 @@ class CourierService(Protocol):
 
     @abstractmethod
     def deliver(self, courier_id: str, order_number: int) -> Courier: ...
+
+    @abstractmethod
+    def view_job(self, courier_id: str) -> CurrentJob | None: ...

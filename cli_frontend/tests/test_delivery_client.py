@@ -48,3 +48,30 @@ def test_pick_up_and_deliver_send_the_order_number() -> None:
         ("POST", "/couriers/C01/pickup/1001"),
         ("POST", "/couriers/C01/deliver/1001"),
     ]
+
+def test_get_job():
+    requests = []
+    job = {"order_number": 1001, "order_status": "READY"}
+
+    client = client_with(
+        httpx.Response(200, json=job), requests
+    )
+
+    assert client.get_job("C01") == job
+    assert requests[0].method == "GET"
+    assert requests[0].url.path == "/couriers/C01/job"
+
+
+def test_get_job_without_assignment():
+    requests = []
+
+    client = client_with(
+        httpx.Response(
+            200,
+            content=b"null",
+            headers={"Content-Type": "application/json"},
+        ),
+        requests,
+    )
+
+    assert client.get_job("C01") is None
