@@ -2,6 +2,7 @@ from domain.delivery_job import DeliveryJob
 from domain.errors import CourierHasActiveJobError, NotAssignedCourierError
 
 
+# GRASP Information Expert: enforces one active job, offline rules (BR-16), and district updates (BR-15).
 class Courier:
     def __init__(
         self,

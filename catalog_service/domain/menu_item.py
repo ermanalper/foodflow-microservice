@@ -2,6 +2,7 @@ from domain.errors import InvalidPriceError
 from domain.money import Money
 
 
+# GRASP Information Expert: owns its price and refuses non-positive values (BR-1).
 class MenuItem:
     def __init__(self, id: str, name: str, category: str, price: Money, available: bool = True) -> None:
         self._id = id

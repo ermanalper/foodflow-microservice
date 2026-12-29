@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from clients.catalog_client import CatalogClient
 from clients.ordering_client import OrderingClient
@@ -7,7 +8,7 @@ from session import Role, Session
 AVAILABILITY = {"on": True, "true": True, "yes": True, "off": False, "false": False, "no": False}
 
 
-# Thin CLI controller for restaurant owner commands (UC8 Manage Menu; F11 order commands come next).
+# Thin CLI controller for restaurant owner commands (UC8 Manage Menu, UC9/UC14 Order Management).
 # No business rules here: only parses input format, calls one service operation, and prints the answer (BR-9).
 class OwnerController:
     def __init__(self, catalog: CatalogClient, ordering: OrderingClient, session: Session) -> None:
@@ -26,7 +27,7 @@ class OwnerController:
         if amount is None:
             return
         item = self._catalog.add_menu_item(restaurant_id, name, category, str(amount))
-        print(f"Added {item['id']} {item['name']} ({item['category']}, {Decimal(item['price']):.2f} TRY).")
+        print(f"Added {item['id']} {item['name']} ({item['category']}, {Decimal(item['price']):.2f} TL).")
 
     def change_price(self, item_id: str, price: str) -> None:
         restaurant_id = self._session.require(Role.OWNER)
@@ -34,7 +35,7 @@ class OwnerController:
         if amount is None:
             return
         item = self._catalog.update_menu_item(restaurant_id, item_id, {"price": str(amount)})
-        print(f"Updated {item['id']} price to {Decimal(item['price']):.2f} TRY.")
+        print(f"Updated {item['id']} price to {Decimal(item['price']):.2f} TL.")
 
     def set_available(self, item_id: str, available: str) -> None:
         restaurant_id = self._session.require(Role.OWNER)
@@ -81,7 +82,7 @@ class OwnerController:
 
         self._print_orders(orders)
 
-    def _print_orders(self, orders: list[dict]) -> None:
+    def _print_orders(self, orders: list[dict[str, Any]]) -> None:
         for order in orders:
             print(f"\nOrder: {order['order_number']}")
             print(f"Status: {order['status']}")
@@ -90,7 +91,7 @@ class OwnerController:
             for line in order["lines"]:
                 print(f"  {line['quantity']} x {line['name']}")
 
-            print(f"Total: {Decimal(order['total']):.2f} TRY")
+            print(f"Total: {Decimal(order['total']):.2f} TL")
             print(f"Courier: {order['courier_name'] or 'Not assigned'}")
 
     def accept_order(

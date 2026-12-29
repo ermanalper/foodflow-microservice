@@ -6,6 +6,7 @@ from domain.errors import UnknownDistrictError
 from domain.money import Money
 
 
+# GRASP Information Expert: knows district distances and computes distance-based delivery fees (BR-12).
 class DistrictMap:
     BASE_FEE: ClassVar[Money] = Money(Decimal("15.00"))
     FEE_PER_KM: ClassVar[Money] = Money(Decimal("7.00"))

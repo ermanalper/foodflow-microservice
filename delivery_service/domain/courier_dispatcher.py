@@ -3,6 +3,7 @@ from domain.delivery_job import DeliveryJob
 from domain.district_map import DistrictMap
 
 
+# GRASP Pure Fabrication: selects the nearest free online courier with lowest-id tie-break (BR-15).
 class CourierDispatcher:
     def __init__(self, districts: DistrictMap) -> None:
         self._districts = districts

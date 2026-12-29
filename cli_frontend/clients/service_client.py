@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -12,7 +13,7 @@ class ServiceClient:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
     def _request(
-        self, method: str, path: str, body: dict[str, Any] | None = None, query: dict[str, str | None] | None = None
+        self, method: str, path: str, body: dict[str, Any] | None = None, query: Mapping[str, str | None] | None = None
     ) -> Any:
         try:
             response = self._http.request(method, path, json=body, params=query)

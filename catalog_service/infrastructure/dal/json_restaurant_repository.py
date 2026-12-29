@@ -17,6 +17,7 @@ from domain.restaurant_owner_role import RestaurantOwnerRole
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements RestaurantRepository with hand-written JSON mapping.
 # Reads the state file on every call, so a restaurant that was changed but not saved is simply lost.
 class JsonRestaurantRepository(RestaurantRepository):
     def __init__(self, seed_path: Path, state_path: Path) -> None:

@@ -10,6 +10,7 @@ from domain.money import Money
 
 
 
+# GRASP Controller (UC2-UC4, UC8); SOLID DIP: depends only on RestaurantRepository and Clock.
 class RestaurantServiceImpl(RestaurantService):
     def __init__(self, restaurants: RestaurantRepository, clock: Clock) -> None:
         self._restaurants = restaurants

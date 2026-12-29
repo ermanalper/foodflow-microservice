@@ -12,6 +12,7 @@ from domain.money import Money
 from domain.restaurant_info import RestaurantInfo
 
 
+# GRASP Pure Fabrication & SOLID DIP: implements CatalogClient over HTTP with timeouts.
 class HttpCatalogClient(CatalogClient):
     def __init__(self, base_url: str, timeout: float) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)

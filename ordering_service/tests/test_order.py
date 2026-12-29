@@ -83,7 +83,7 @@ def test_invalid_preparation_time(minutes):
     order = make_order(LINES)
 
     with pytest.raises(InvalidPrepTimeError):
-        order.accept(minutes, datetime.now())
+        order.accept(minutes, datetime(2026, 11, 20, 21, 30))
 
     assert order.status is OrderStatus.PLACED
 
@@ -107,7 +107,7 @@ def test_reject_without_reason(reason):
 
 def test_mark_ready():
     order = make_order(LINES)
-    order.accept(20, datetime.now())
+    order.accept(20, datetime(2026, 11, 20, 21, 30))
 
     order.mark_ready()
 
@@ -131,7 +131,7 @@ def test_placed_order_cannot_be_ready():
 
 def test_accepted_order_cannot_be_cancelled():
     order = make_order(LINES)
-    order.accept(20, datetime.now())
+    order.accept(20, datetime(2026, 11, 20, 21, 30))
 
     with pytest.raises(InvalidStatusTransitionError):
         order.cancel()
@@ -139,7 +139,7 @@ def test_accepted_order_cannot_be_cancelled():
 
 def test_ready_order_is_picked_up_and_delivered():  # BR-14
     order = make_order(LINES)
-    order.accept(25, datetime.now())
+    order.accept(25, datetime(2026, 11, 20, 21, 30))
     order.mark_ready()
 
     order.pick_up()
@@ -150,7 +150,7 @@ def test_ready_order_is_picked_up_and_delivered():  # BR-14
 
 def test_order_is_not_picked_up_before_ready_or_delivered_before_pick_up():  # BR-14
     order = make_order(LINES)
-    order.accept(25, datetime.now())
+    order.accept(25, datetime(2026, 11, 20, 21, 30))
 
     with pytest.raises(InvalidStatusTransitionError):
         order.pick_up()

@@ -26,6 +26,9 @@ package api {
     + STATUS_CODES : dict[type[DomainError], int] {static}
     + add_error_handlers(app : FastAPI) : None
   }
+  class request_logging <<module>> {
+    + add_request_logging(app : FastAPI) : None
+  }
   class customer_router <<FastAPI router>> {
     - service : CustomerService
     + register(request : RegisterCustomerRequest) : CustomerResponse
@@ -179,7 +182,7 @@ package domain {
       + assign_courier(order_number : int, courier : CourierInfo) : Order
       + pick_up(order_number : int) : Order
       + deliver(order_number : int) : Order
-      - require_own_order(restaurant_id : str, order_number : int) : Order
+      + require_own_order(restaurant_id : str, order_number : int) : Order
     }
   }
 
@@ -255,6 +258,11 @@ package infrastructure {
       + __init__(base_url : str, timeout : float) : None
       + request_courier(order : Order) : CourierInfo | None
     }
+  }
+
+  class logging_config <<module>> {
+    + close_file_handlers(logger : logging.Logger) : None
+    + configure_logging(log_path : Path, logger_name : str = "api") : logging.Logger
   }
 
   class SystemClock {

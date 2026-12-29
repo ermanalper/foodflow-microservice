@@ -94,7 +94,7 @@ package clients {
     - service_name : str
     - http : httpx.Client
     + __init__(service_name : str, base_url : str, timeout : float) : None
-    # request(method : str, path : str, body : dict[str, Any] | None, query : dict[str, str | None] | None) : Any
+    # request(method : str, path : str, body : dict[str, Any] | None, query : Mapping[str, str | None] | None) : Any
   }
   class CatalogClient {
     + __init__(base_url : str, timeout : float) : None
