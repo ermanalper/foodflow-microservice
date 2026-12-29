@@ -85,7 +85,7 @@ def cancel_order(
     return _to_response(order)
 
 
-# Called only by Delivery, when a waiting order gets a courier
+# The next three are called only by Delivery. This one: a waiting order gets a courier
 @router.post("/orders/{order_number}/courier")
 def assign_courier(
         order_number: int,
@@ -97,6 +97,22 @@ def assign_courier(
         CourierInfo(request.courier_id, request.courier_name)
     )
     return _to_response(order)
+
+
+@router.post("/orders/{order_number}/picked-up")
+def pick_up(
+        order_number: int,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    return _to_response(service.pick_up(order_number))
+
+
+@router.post("/orders/{order_number}/delivered")
+def deliver(
+        order_number: int,
+        service: OrderService = Depends(get_order_service)
+) -> OrderResponse:
+    return _to_response(service.deliver(order_number))
 
 
 @router.get("/restaurants/{restaurant_id}/orders")

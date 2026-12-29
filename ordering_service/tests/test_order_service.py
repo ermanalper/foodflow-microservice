@@ -359,3 +359,24 @@ def test_courier_is_refused_for_a_placed_or_unknown_order(service, customers, or
     with pytest.raises(OrderNotFoundError):
         service.assign_courier(9999, CourierInfo("C02", "Elif"))
     assert orders.get(number).courier is None
+
+
+def test_picked_up_and_delivered_order_is_saved(service, customers, orders):  # BR-14
+    save_customer(customers, 2)
+    number = service.place_order(EMAIL).order_number
+    service.accept("R01", number, 25)
+
+    with pytest.raises(InvalidStatusTransitionError):
+        service.pick_up(number)
+    service.mark_ready("R01", number)
+
+    service.pick_up(number)
+    assert orders.get(number).status is OrderStatus.PICKED_UP
+    service.deliver(number)
+    assert orders.get(number).status is OrderStatus.DELIVERED
+
+
+def test_unknown_order_cannot_be_picked_up_or_delivered(service):
+    for change in (service.pick_up, service.deliver):
+        with pytest.raises(OrderNotFoundError):
+            change(9999)

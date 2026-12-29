@@ -87,6 +87,24 @@ class CourierServiceImpl(CourierService):
             self._couriers.save(nearest)
             return nearest
 
+    # Delivery checks the courier (BR-16), Ordering checks the status (BR-14); there is nothing to save here
+    def pick_up(self, courier_id: str, order_number: int) -> Courier:
+        courier = self._get_courier(courier_id)
+        courier.check_has_job(order_number)
+        self._ordering.mark_picked_up(order_number)
+        return courier
+
+    # Ordering is asked first: if it refuses or does not answer, the courier keeps the job
+    def deliver(self, courier_id: str, order_number: int) -> Courier:
+        with self._lock:
+            courier = self._get_courier(courier_id)
+            courier.check_has_job(order_number)
+            self._ordering.mark_delivered(order_number)
+            courier.complete_delivery()
+            self._couriers.save(courier)
+            self._assign_waiting_jobs()
+            return self._get_courier(courier_id)  # read again: it may have the next job now
+
     # BR-15: oldest first. A job leaves the queue only after Ordering knows its courier.
     def _assign_waiting_jobs(self) -> None:
         for job in self._queue.list_waiting():

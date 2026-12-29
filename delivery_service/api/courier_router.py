@@ -25,6 +25,20 @@ def go_offline(courier_id: str, service: CourierService = Depends(get_courier_se
     return _to_response(service.go_offline(courier_id))
 
 
+@router.post("/couriers/{courier_id}/pickup/{order_number}")
+def pick_up(
+    courier_id: str, order_number: int, service: CourierService = Depends(get_courier_service)
+) -> CourierResponse:
+    return _to_response(service.pick_up(courier_id, order_number))
+
+
+@router.post("/couriers/{courier_id}/deliver/{order_number}")
+def deliver(
+    courier_id: str, order_number: int, service: CourierService = Depends(get_courier_service)
+) -> CourierResponse:
+    return _to_response(service.deliver(courier_id, order_number))
+
+
 # Called only by Ordering, when an owner accepts an order
 @router.post("/assignments")
 def assign(request: AssignmentRequest, service: CourierService = Depends(get_courier_service)) -> AssignmentResponse:

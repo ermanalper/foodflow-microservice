@@ -23,6 +23,20 @@ def test_assign_courier_sends_the_courier() -> None:
     client_with(answer).assign_courier(1001, "C01", "Ahmet Şimşek")
 
 
+def test_status_changes_have_their_own_path() -> None:
+    paths: list[tuple[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        paths.append((request.method, request.url.path))
+        return httpx.Response(200, json={"order_number": 1001})
+
+    client = client_with(answer)
+    client.mark_picked_up(1001)
+    client.mark_delivered(1001)
+
+    assert paths == [("POST", "/orders/1001/picked-up"), ("POST", "/orders/1001/delivered")]
+
+
 @pytest.mark.parametrize("status", [404, 409])
 def test_refusal_keeps_the_message_of_ordering(status: int) -> None:
     client = client_with(lambda request: httpx.Response(status, json={"detail": "Not now."}))

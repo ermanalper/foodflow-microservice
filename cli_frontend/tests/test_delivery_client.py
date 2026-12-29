@@ -35,3 +35,16 @@ def test_online_and_offline_are_sent_to_the_own_path() -> None:
         ("POST", b"/couriers/C01/online"),
         ("POST", b"/couriers/C%2F01%3F/offline"),
     ]
+
+
+def test_pick_up_and_deliver_send_the_order_number() -> None:
+    requests: list[httpx.Request] = []
+    client = client_with(httpx.Response(200, json={"online": True}), requests)
+
+    client.pick_up("C01", 1001)
+    client.deliver("C01", 1001)
+
+    assert [(request.method, request.url.path) for request in requests] == [
+        ("POST", "/couriers/C01/pickup/1001"),
+        ("POST", "/couriers/C01/deliver/1001"),
+    ]

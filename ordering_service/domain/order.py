@@ -132,6 +132,12 @@ class Order:
     def mark_ready(self) -> None:
         self._change_status(OrderStatus.READY)
 
+    def pick_up(self) -> None:
+        self._change_status(OrderStatus.PICKED_UP)
+
+    def deliver(self) -> None:
+        self._change_status(OrderStatus.DELIVERED)
+
     def cancel(self) -> None:
         self._change_status(OrderStatus.CANCELLED)
 

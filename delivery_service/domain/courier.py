@@ -1,5 +1,5 @@
 from domain.delivery_job import DeliveryJob
-from domain.errors import CourierHasActiveJobError
+from domain.errors import CourierHasActiveJobError, NotAssignedCourierError
 
 
 class Courier:
@@ -63,3 +63,14 @@ class Courier:
         if self._active_job is not None:  # BR-16
             raise CourierHasActiveJobError(f"Courier {self._id} already has order {self._active_job.order_number}.")
         self._active_job = job
+
+    def check_has_job(self, order_number: int) -> None:
+        if self._active_job is None or self._active_job.order_number != order_number:  # BR-16
+            raise NotAssignedCourierError(f"Order {order_number} is not assigned to you.")
+
+    # BR-15: the courier is now where the order was delivered
+    def complete_delivery(self) -> None:
+        if self._active_job is None:
+            raise ValueError("There is no job to complete")
+        self._current_district = self._active_job.delivery_district
+        self._active_job = None

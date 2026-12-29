@@ -14,6 +14,7 @@ from domain.courier import Courier
 from domain.courier_dispatcher import CourierDispatcher
 from domain.delivery_job import DeliveryJob
 from domain.district_map import DistrictMap
+from domain.errors import ServiceUnavailableError
 from domain.repositories.courier_repository import CourierRepository
 from domain.services.impl.courier_service_impl import CourierServiceImpl
 from infrastructure.dal.json_courier_repository import JsonCourierRepository
@@ -33,6 +34,12 @@ ASSIGNMENT = {
 
 
 class FakeOrderingClient(OrderingClient):
+    def mark_picked_up(self, order_number: int) -> None:
+        pass
+
+    def mark_delivered(self, order_number: int) -> None:
+        raise ServiceUnavailableError("no answer")
+
     def assign_courier(self, order_number: int, courier_id: str, courier_name: str) -> None:
         pass
 
@@ -134,3 +141,20 @@ def test_storage_error_does_not_show_the_file_path(client: TestClient, tmp_path:
     answer = client.post("/couriers/C01/online")
 
     assert (answer.status_code, answer.json()) == (500, {"detail": "The data could not be read or saved."})
+
+
+def test_only_the_assigned_courier_picks_up(client: TestClient) -> None:  # BR-16
+    assert client.post("/couriers/C01/pickup/1001").status_code == 409
+
+    client.post("/couriers/C01/online")
+    client.post("/assignments", json=ASSIGNMENT)
+
+    answer = client.post("/couriers/C01/pickup/1001")
+    assert (answer.status_code, answer.json()["active_order_number"]) == (200, 1001)
+
+
+def test_deliver_is_unavailable_if_ordering_does_not_answer(client: TestClient) -> None:
+    client.post("/couriers/C01/online")
+    client.post("/assignments", json=ASSIGNMENT)
+
+    assert client.post("/couriers/C01/deliver/1001").status_code == 503
